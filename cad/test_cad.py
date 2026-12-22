@@ -7,7 +7,7 @@ import trimesh
 
 import eyes
 
-OUT = Path(__file__).parent / "out"
+OUT = eyes.OUT
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -8,6 +8,7 @@ All numbers that matter live in the PARAMETERS block. See ../DESIGN.md.
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 
 from build123d import (
@@ -15,7 +16,7 @@ from build123d import (
     export_step, export_stl, Polyline, make_face, revolve, Part,
 )
 
-OUT = Path(__file__).parent / "out"
+OUT = Path(__file__).parent / "out" / os.environ.get("EYE_CAMERA", "ov9281_usb")
 
 # ---------------------------------------------------------------- PARAMETERS
 R = 23.0              # eyeball outer radius (46 mm eye)
@@ -24,22 +25,39 @@ SPLIT_Y = 9.5         # front cap / rear shell split plane
 CLR = 0.2             # sliding / fit clearance for FDM print service
 IPD = 64.0            # eye center to eye center
 
-# Camera: Raspberry Pi Camera Module v2 (RPI-CAM-V2_1 drawing). Mounted with FFC connector down.
-CAM_W = 25.0                  # board extent along x
-CAM_TOP, CAM_BOT = 14.4, -9.462   # board extent along z relative to lens axis (connector at bottom)
-CAM_T = 1.0                   # PCB thickness
-CAM_BOARD_FRONT_Y = 6.5       # front face of PCB
-LENS_SQ, LENS_H = 8.5, 5.5    # lens housing square and height above PCB (height: estimate, verify)
-CAM_HOLES = [(-10.5, 12.4), (10.5, 12.4), (-10.5, -0.1), (10.5, -0.1)]  # (x, z), dia 2.2 on board
-CONN_BACK = 3.0               # FFC connector depth behind PCB (estimate)
-CONN_HW, CONN_H = 10.4, 5.5   # connector half width (x) and height (z) from drawing 20.8 / 5.5
-FOV_HALF_DIAG = 37.05         # deg, IMX219 v2 lens: 62.2 x 48.8 deg
-FOV_MARGIN = 3.0
-LENS_APERTURE_R = 2.0
-
-# Cradle that carries the camera, sits on a ledge inside the rear shell.
-CRADLE_Y0, CRADLE_Y1 = 2.5, 4.5
-CRADLE_WIN = (8.0, -15.0, 10.0)   # half width x, z min, z max of central window (back parts + FFC)
+# Camera profiles. Select with env var EYE_CAMERA (default ov9281_usb). All (x, z) are relative to the lens axis.
+CAMERAS = {
+    # Waveshare OV9281 1MP Mono USB Camera (A), SKU 31671. Waveshare outline drawing:
+    # board 25x25, Ø2 holes on 21x21 square, PCB 1.6, lens tip 5.5 from PCB back (3.9 above front),
+    # 11.6 total (back parts 6.1 deep), lens Ø6.95 front, M7 mount, 120 deg. SH1.0 4-pin at front bottom.
+    "ov9281_usb": dict(
+        W=25.0, TOP=12.5, BOT=-12.5, T=1.6, FRONT_Y=7.3, LENS_SQ=13.5, LENS_H=3.9,
+        HOLES=[(-10.5, 10.5), (10.5, 10.5), (-10.5, -10.5), (10.5, -10.5)], HOLE_POST_R=1.9,
+        BACK=dict(hx=8.4, z0=-10.0, z1=10.0, depth=6.1),   # back-side parts envelope: estimate, measure
+        CONN=None,
+        FOV_HALF=40.0,        # pupil sized for a software-fovea crop up to 80 deg diagonal, not the full 120
+        APERTURE_R=3.5,
+        CRADLE_Y=(-2.6, -0.6), WIN=(8.6, -16.0, 8.6),
+    ),
+    # Raspberry Pi Camera Module v2 (RPI-CAM-V2_1 drawing), FFC connector down.
+    "pi_cam_v2": dict(
+        W=25.0, TOP=14.4, BOT=-9.462, T=1.0, FRONT_Y=6.5, LENS_SQ=8.5, LENS_H=5.5,   # LENS_H estimate
+        HOLES=[(-10.5, 12.4), (10.5, 12.4), (-10.5, -0.1), (10.5, -0.1)], HOLE_POST_R=2.25,
+        BACK=dict(hx=10.4, z0=-9.462, z1=-9.462 + 5.5, depth=3.0),  # 15-pin FFC connector (depth estimate)
+        CONN=(10.4, 5.5),
+        FOV_HALF=37.05,       # IMX219 v2 lens: 62.2 x 48.8 deg
+        APERTURE_R=2.0,
+        CRADLE_Y=(2.5, 4.5), WIN=(8.0, -15.0, 10.0),
+    ),
+}
+CAMERA = os.environ.get("EYE_CAMERA", "ov9281_usb")
+CAM = CAMERAS[CAMERA]
+CAM_W, CAM_TOP, CAM_BOT, CAM_T = CAM["W"], CAM["TOP"], CAM["BOT"], CAM["T"]
+CAM_BOARD_FRONT_Y, LENS_SQ, LENS_H = CAM["FRONT_Y"], CAM["LENS_SQ"], CAM["LENS_H"]
+CAM_HOLES = CAM["HOLES"]
+FOV_HALF_DIAG, FOV_MARGIN, LENS_APERTURE_R = CAM["FOV_HALF"], 3.0, CAM["APERTURE_R"]
+CRADLE_Y0, CRADLE_Y1 = CAM["CRADLE_Y"]
+CRADLE_WIN = CAM["WIN"]
 
 # Tilt axis bosses on the eyeball (axis = x)
 BOSS_R = 7.0
@@ -169,14 +187,16 @@ def rear_shell() -> Part:
 
 
 def camera_cradle() -> Part:
-    r = math.sqrt((R - WALL) ** 2 - CRADLE_Y1 ** 2) - CLR
+    r = math.sqrt((R - WALL) ** 2 - max(abs(CRADLE_Y0), abs(CRADLE_Y1)) ** 2) - CLR
     c = cyl_y(r, CRADLE_Y0, CRADLE_Y1)
-    c = c - box(BOSS_IN - 0.5, 50, -1, 10, -50, 50) - box(-50, -BOSS_IN + 0.5, -1, 10, -50, 50)  # flats key rotation
+    c = c - box(BOSS_IN - 0.5, 50, -10, 10, -50, 50) - box(-50, -BOSS_IN + 0.5, -10, 10, -50, 50)  # flats key rotation
     hx, z0, z1 = CRADLE_WIN
-    c = c - box(-hx, hx, 0, 10, z0, z1)
-    c = c - box(-CONN_HW - 0.6, CONN_HW + 0.6, 0, 10, z0, CAM_BOT + CONN_H + 0.5)  # FFC connector
+    c = c - box(-hx, hx, CRADLE_Y0 - 1, CRADLE_Y1 + 1, z0, z1)
+    if CAM["CONN"]:
+        hw, h = CAM["CONN"]
+        c = c - box(-hw - 0.6, hw + 0.6, CRADLE_Y0 - 1, CRADLE_Y1 + 1, z0, CAM_BOT + h + 0.5)  # FFC connector
     for x, z in CAM_HOLES:
-        c = c + cyl_y(2.25, CRADLE_Y1, CAM_BOARD_FRONT_Y - CAM_T, x=x, z=z)
+        c = c + cyl_y(CAM["HOLE_POST_R"], CRADLE_Y1 - 0.5, CAM_BOARD_FRONT_Y - CAM_T, x=x, z=z)
         c = c - cyl_y(SV_PILOT_D / 2 + 0.05, CRADLE_Y0 - 1, CAM_BOARD_FRONT_Y, x=x, z=z)
     return c
 
@@ -255,7 +275,8 @@ def camera_dummy() -> Part:
     y1 = CAM_BOARD_FRONT_Y
     c = box(-CAM_W / 2, CAM_W / 2, y1 - CAM_T, y1, CAM_BOT, CAM_TOP)
     c = c + box(-LENS_SQ / 2, LENS_SQ / 2, y1, y1 + LENS_H, -LENS_SQ / 2, LENS_SQ / 2)
-    c = c + box(-CONN_HW, CONN_HW, y1 - CAM_T - CONN_BACK, y1 - CAM_T, CAM_BOT, CAM_BOT + CONN_H)
+    b = CAM["BACK"]
+    c = c + box(-b["hx"], b["hx"], y1 - CAM_T - b["depth"], y1 - CAM_T, b["z0"], b["z1"])
     return c
 
 
@@ -319,6 +340,7 @@ def main():
     a = assembly()
     export_step(Compound(children=list(a.values())), str(OUT / "assembly.step"))
     print(f"pupil hole dia on surface = {2*pupil_radius_on_surface():.1f} mm")
+    print(f"camera profile = {CAMERA}")
     print(f"eye center above base top = {EYE_CENTER_ABOVE_BASE:.1f} mm, tower top z = {TOWER_TOP:.2f}")
 
 

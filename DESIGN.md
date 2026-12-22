@@ -1,4 +1,4 @@
-# Prosthetic Eyes — shared design decisions (v0.1, 2026-12-22)
+# Prosthetic Eyes — shared design decisions (v0.2, 2026-12-22)
 
 Source of truth for CAD, ROS 2, BOM and docs. Change numbers here first.
 
@@ -37,13 +37,16 @@ occlusion memory), linked stereo gaze (vergence), independent gaze per eye.
 ## Cameras
 - Compute: NVIDIA Jetson AGX Orin dev kit, JetPack 6.x (Ubuntu 22.04, L4T 36.x).
 - ROS: ROS 2 Humble (ROS 1 Noetic is end-of-life since May 2025 and needs Ubuntu 20.04).
-- Default camera: Raspberry Pi Camera Module v2 (Sony IMX219, 62.2° H x 48.8° V, rolling shutter),
-  board 25 x 23.862 mm, Ø2.2 holes on 21 x 12.5 mm pattern, lens 8.5 x 8.5 mm housing.
-  IMX219 driver is built into JetPack. AGX Orin has no Pi-style 15/22-pin CSI port: needs a CSI
-  adapter (Arducam AGX Orin multi-camera adapter) — research item for BOM.
-- Upgrade path for brief's "global shutter, narrow view": Arducam OV9281 (B0223) or IMX219 with M12
-  narrow lens. Fallback: small UVC USB camera module.
-- Stream: 1280x720 @ 60 fps per eye, hardware ISP via nvarguscamerasrc / Isaac ROS Argus camera.
+- Decision (v0.2, see docs/hardware/CAMERA_DECISION.md): **Waveshare OV9281 1MP Mono USB Camera (A)**
+  (SKU 31671). Global shutter, 25 x 25 mm board, Ø2 holes on a 21 x 21 mm square, M7 lens 120°,
+  1280x720 @ up to 120 fps MJPEG over USB 2.0 (UVC, no driver). The cable is the SH1.0 4-pin lead
+  (5V, D-, D+, GND), which flexes better than an FFC. Narrow view = software fovea (centre crop); the
+  crop FOV becomes an experiment variable. CAD profile `ov9281_usb` (default).
+- Why not a Pi camera by default: the AGX Orin dev kit has no Pi 15/22-pin CSI port. The only adapter
+  found is sold inside the Arducam B0472 kit (USD 179, 6x IMX219). Plan B, if colour or hardware stereo
+  sync is needed: B0472 on JetPack 6.2 / L4T 36.4.3, using its IMX219 (Pi Camera v2 class) modules,
+  CAD profile `pi_cam_v2`.
+- Stream: /{left,right}_eye/image_raw at 1280x720, 60–120 fps. The crop is done in the perception node.
 
 ## ROS 2 interface (Humble, Python first, C++ later only if needed)
 - Frames: base_link -> {left,right}_eye_pan_link -> {left,right}_eye_tilt_link -> {left,right}_camera_optical_frame

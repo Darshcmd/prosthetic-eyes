@@ -1,13 +1,20 @@
 # CAD: Prosthetic Eyes v1
 
 Parametric source: `eyes.py` (build123d, Python). Every dimension is in the PARAMETERS block at the top.
-Change a number, re-run, and new STEP/STL files appear in `out/`.
+Change a number, re-run, and new STEP/STL files appear in `out/<camera>/`.
+
+Two camera profiles are supported. Only the eyeball parts differ: the rear shell, cradle and front cap.
+
+- `ov9281_usb` (default, recommended): Waveshare OV9281 USB global-shutter camera
+- `pi_cam_v2`: Raspberry Pi Camera Module v2 / IMX219 (Plan B, via the Arducam B0472 kit)
 
 ```bash
 cd cad
-../.venv/bin/python eyes.py      # export all printed parts + out/assembly.step
-../.venv/bin/python check.py     # interference check at 9 extreme poses (exit 0 = no overlaps)
-../.venv/bin/python render.py    # preview PNGs (slow, about 10 min, matplotlib)
+EYE_CAMERA=ov9281_usb ../.venv/bin/python eyes.py   # export all parts to out/ov9281_usb/
+EYE_CAMERA=pi_cam_v2  ../.venv/bin/python eyes.py   # export all parts to out/pi_cam_v2/
+../.venv/bin/python check.py                        # interference check at 9 extreme poses (exit 0 = clean)
+../.venv/bin/python -m pytest -q test_cad.py        # 12 tests: watertight STL, fit, FOV, sweep, interference
+../.venv/bin/python render.py                       # preview PNGs (slow, about 10 min, matplotlib)
 ```
 
 Setup (once): `uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python build123d trimesh networkx shapely matplotlib numpy`.
@@ -21,9 +28,11 @@ Each eye has its own 2-axis direct-drive gimbal.
 - **Tilt:** a second SCS0009 sits in a window in the fork's outer arm. Its horn is screwed to a boss on the eyeball.
 - **Idler:** on the inner side, an M3 screw goes through a printed bushing into the eyeball's idler bore.
 - **Why direct drive:** the servo's position feedback is the gaze angle. There is no linkage to calibrate.
-- **Camera:** a Raspberry Pi Camera Module v2 sits on a printed cradle inside the eyeball, connector down. The front cap carries the iris and a pupil hole sized to the lens field of view. The FFC cable leaves through a slot at the back of the eyeball, then through a slot in the base.
+- **Camera:** the camera board sits on a printed cradle inside the eyeball, with 4 corner posts. The front cap carries the iris and a pupil hole sized to the field of view. The camera cable leaves through a slot at the back of the eyeball, then through a slot in the base.
+  - OV9281: the SH1.0 4-wire lead runs round the bottom board edge.
+  - Pi Camera: the 15-pin FFC runs through the cradle window.
 
-Key numbers: eyeball 46 mm, IPD 64 mm, eye center 60 mm above the base top, pupil hole 19 mm, pan ±35° and tilt ±25° checked free of collisions.
+Key numbers: eyeball 46 mm, IPD 64 mm, eye center 60 mm above the base top, pan ±35° and tilt ±25° checked free of collisions. The pupil hole is 23.2 mm for OV9281 (sized for crops up to 80° diagonal) and 19.0 mm for Pi Camera v2.
 
 ## Printed parts (`out/`)
 
@@ -42,8 +51,8 @@ Fits use 0.2 mm clearance (`CLR`). If the shop's printer runs tight, raise `CLR`
 ## Hardware per robot
 
 - 4x SCS0009 servos with their stock horns and horn screws
-- 2x Pi Camera v2 with 15-pin FFC cables (length and type: see `docs/hardware/CAMERA_DECISION.md`)
-- 8x M2x4 self-tap screws (camera)
+- 2x Waveshare OV9281 USB Camera (A) with their SH1.0 4-pin cables (or 2x IMX219 Pi Camera v2 class modules, Plan B)
+- 8x M2x8 self-tap screws (camera; OV9281 posts are 7 mm tall, Pi Camera posts are short, so use M2x4 there)
 - 8x M2x6 self-tap screws (servo tabs)
 - About 8x M2x5 screws for the horns: drill on assembly, see below
 - 2x M3x12 screws with nuts (idlers)
@@ -51,7 +60,7 @@ Fits use 0.2 mm clearance (`CLR`). If the shop's printer runs tight, raise `CLR`
 
 ## Assembly order (per eye)
 
-1. Screw the camera to the cradle (lens forward, connector down) and plug in the FFC. Thread the FFC through the cradle window and the rear slot. Drop the cradle onto the ledge in the rear shell; the flats key it against the bosses. Glue it with a drop of CA if loose.
+1. Screw the camera to the cradle posts with the lens forward. Plug in the cable: SH1.0 for OV9281 (header at the bottom), FFC for the Pi Camera (connector down). Route the cable round the bottom edge, or through the window, then out the rear slot. Drop the cradle onto the ledge in the rear shell; the flats key it against the bosses. Glue it with a drop of CA if loose.
 2. Press the front cap spigot into the rear shell.
 3. **Tilt horn:** center the horn hub in the 7.5 mm recess on the horn-side boss. Mark the horn holes, drill 1.5 mm, then screw the horn on.
 4. Hold the eyeball in the fork. Push the tilt servo in through the arm window from outside so its spline enters the horn. Screw the tabs in (M2x6).
@@ -69,6 +78,9 @@ Fits use 0.2 mm clearance (`CLR`). If the shop's printer runs tight, raise `CLR`
 | Lens housing height 5.5, connector depth 3.0 | estimates | total thickness "around 9 mm" (RPi docs) | **estimate: measure, then adjust `LENS_H`, `CONN_BACK`** |
 | Horn stack (servo top face to horn face) 7.5 | estimate | none | **estimate: measure your horn and set `HORN_STACK`** |
 | FOV 62.2° x 48.8° | 37.05° half diagonal | RPi docs | verified |
+| OV9281 USB board 25 x 25, holes Ø2 on 21 x 21, PCB 1.6, lens tip 3.9 above PCB, 11.6 total | as given | Waveshare outline drawing (OV9281-1MP-USB-Camera-A-details-size.jpg) | verified from the drawing |
+| OV9281 back-side parts envelope ±8.4 x ±10, 6.1 deep | estimate | depth from the drawing; footprint not drawn | **estimate: measure** |
+| OV9281 lens holder block 13.5 mm | estimate | scaled from the drawing's front view | **estimate: measure** |
 
 Before printing, measure the 4 items marked **measure** or **estimate** with calipers. Update the parameters, then run `eyes.py` and `check.py` again.
 

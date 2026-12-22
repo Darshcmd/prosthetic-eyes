@@ -12,8 +12,8 @@ POSES = [
     (0, 0, 0, 0),
     (P, T, P, T), (-P, -T, -P, -T),          # conjugate gaze, both corners
     (P, -T, P, -T), (-P, T, -P, T),
-    (-P, 0, P, 0),                           # converge (right looks left, left looks right)
-    (P, 0, -P, 0),                           # diverge
+    (-P, 0, P, 0),                           # diverge (right eye looks right, left eye looks left)
+    (P, 0, -P, 0),                           # converge
     (P, T, -P, -T), (-P, -T, P, T),
 ]
 
