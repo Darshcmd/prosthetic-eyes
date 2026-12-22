@@ -62,7 +62,6 @@ Repository: private GitHub repo `Darshcmd/prosthetic-eyes` (branch `master`).
 ## 5. Open items, in order
 
 1. **Measure on arrival**, then set the CAD parameters and re-run the tests:
-   - SCS0009 tab hole spacing and shaft offset
    - horn stack height
    - OV9281 back-side parts envelope and lens holder size
 2. **Hardware not verified:**

@@ -14,7 +14,6 @@ stages that do not need it.
 ## Phase 1: measure, then print (days 2–7)
 
 1. When the parts arrive, measure the items marked **measure** / **estimate** in [cad/README.md](../cad/README.md):
-   - the SCS0009 tab hole spacing and shaft offset
    - the horn stack height
    - the OV9281 back-side parts envelope and lens holder size
 2. Set the measured values in the PARAMETERS block of `cad/eyes.py`, then regenerate and re-test:

@@ -10,7 +10,7 @@ The research question, from the brief: when an eye cannot see the whole scene, h
 
 | Status | |
 |---|---|
-| CAD | done; 13/13 tests for each camera profile, no collisions at 9 extreme poses; measure 3 dimensions on real parts before printing |
+| CAD | done; 13/13 tests for each camera profile, no collisions at 9 extreme poses; measure 2 dimensions on real parts before printing |
 | ROS 2 software | done; builds and passes 47 tests in ROS 2 Humble **and** Jazzy containers; simulator runs end to end |
 | Hardware | not built yet; parts list ≈ ₹17,000 (US$185) without printing |
 | Research result so far | memory gain reproduces in simulation; the gaze gain does **not** (see [Results](#results)) |
@@ -128,7 +128,6 @@ To run the whole EGO loop without hardware: `ros2 launch eyes_bringup sim.launch
 
 | Measure on the real part | CAD parameter | Why it matters |
 |---|---|---|
-| SCS0009 tab hole spacing and shaft offset | `SV_TAB_HOLES`, servo dims in `cad/eyes.py` | taken from a CAD model, not a datasheet |
 | Horn stack height | `HORN_STACK` | estimate; sets the eye-to-arm gap |
 | OV9281 back-side parts and lens holder | `CAMERAS["ov9281_usb"]` | estimate; the cradle posts clear them by 0.2 mm |
 
@@ -138,4 +137,5 @@ Then run `scripts/test_all.sh` and send `cad/out/ov9281_usb/*.stl` to the print 
 
 - Illustrations are drawn in the style of [Ian Xiaohei Illustrations](https://github.com/helloianneo/ian-xiaohei-illustrations) by Ian (MIT). The black character Xiaohei (小黑) is part of Ian's visual language. The figures here were redrawn with matplotlib for this project by `docs/figures/make_figures.py`.
 - The mechanism is inspired by the Ikkalebob / Will Cogley "Simplified 3D Printed Animatronic Dual Eye Mechanism" (Instructables, 2019). The CAD is an original parametric design; no files were copied.
-- The SCS0009 envelope was measured from `scs0009.stl` in [pollen-robotics/AmazingHand](https://github.com/pollen-robotics/AmazingHand) (Apache-2.0).
+- The SCS0009 envelope follows the Feetech SCS0009 spec sheet drawing, cross-checked against `scs0009.stl` in [pollen-robotics/AmazingHand](https://github.com/pollen-robotics/AmazingHand) (Apache-2.0).
+- Pretrained models usable before the hardware arrives: [docs/research/PRETRAINED_MODELS.md](docs/research/PRETRAINED_MODELS.md).

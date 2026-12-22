@@ -74,8 +74,8 @@ The eyeball is fitted to its fork **empty**: the tilt horn screw is driven along
 
 | Dimension | Value | Source | Status |
 |---|---|---|---|
-| SCS0009 body 23.2 x 12.1 x 25.25 (incl. boss) | 23.2 / 12.1 / 21.44+3.81 | Seeed page + AmazingHand `scs0009.stl` (Apache-2.0) | verified: two sources agree |
-| SCS0009 tab holes Ø2.0 at 28.5 mm, shaft 6.0 mm from end | as given | AmazingHand STL slices | from a CAD model, not a datasheet drawing: **measure a real servo** |
+| SCS0009 body 23.3 x 12.1 x 25.25 (incl. boss) | 23.3 / 12.1 / 21.44+3.81 | Feetech SCS0009 spec sheet p.6 drawing; Seeed page and AmazingHand `scs0009.stl` (Apache-2.0) within 0.1 | verified from the drawing |
+| SCS0009 tab holes 2-Ø2 at 28.5 mm (8.55 / 19.95 from shaft), shaft 5.95 mm from end, tabs 32.5 x 11 x 1.6 | as given | Feetech SCS0009 spec sheet p.6 drawing | verified from the drawing |
 | Pi Camera v2 board 25 x 23.862, holes Ø2.2 on 21 x 12.5, lens center 9.462 from connector edge | as given | Raspberry Pi drawing RPI-CAM-V2_1 | verified from the drawing |
 | Lens housing 8.5 mm square | 8.5 | same drawing | verified |
 | Lens housing height 5.5, connector depth 3.0 | estimates | total thickness "around 9 mm" (RPi docs) | **estimate: measure, then adjust `LENS_H`, `CONN_BACK`** |

@@ -67,14 +67,14 @@ HORN_HUB_D, HORN_HUB_DEPTH = 7.5, 1.0
 HORN_SCREW_ACCESS_D = 6.0     # through hole: horn screw head + screwdriver
 IDLER_BORE_D = 5.2            # idler bushing bore
 
-# Servo: Feetech SCS0009 (measured from pollen-robotics/AmazingHand scs0009.stl)
+# Servo: Feetech SCS0009. Feetech spec sheet p.6 drawing; AmazingHand scs0009.stl agrees within 0.15 mm
 SV_W = 12.1                   # body width
-SV_FRONT, SV_BACK = 6.0, 17.2 # body length either side of shaft axis
+SV_FRONT, SV_BACK = 5.95, 17.35 # body length either side of shaft axis
 SV_H = 21.44                  # body height (top face to bottom)
 SV_BOSS_D, SV_BOSS_H = 12.0, 3.81
 SV_SPLINE_D, SV_SPLINE_H = 4.0, 3.2
 SV_TAB_BELOW_TOP, SV_TAB_T = 3.04, 1.6
-SV_TAB_FRONT, SV_TAB_BACK = 10.65, 21.85
+SV_TAB_FRONT, SV_TAB_BACK = 10.55, 21.95
 SV_TAB_HOLES = (8.55, -19.95) # along length axis, + = shaft end
 SV_PILOT_D = 1.7              # M2 self-tapping pilot
 HORN_STACK = 7.5              # servo body top face -> horn face (measure your horn, adjust)
