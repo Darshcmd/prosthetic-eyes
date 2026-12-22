@@ -32,8 +32,12 @@ world model improve (a) its memory of hidden objects and (b) its choice of where
 ```bash
 # CAD (Mac/Linux)
 uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python build123d trimesh networkx shapely matplotlib numpy pytest
+uv pip install --python .venv/bin/python build123d trimesh networkx shapely rtree scipy matplotlib numpy pytest opencv-python-headless
 cd cad && ../.venv/bin/python eyes.py && ../.venv/bin/python -m pytest -q test_cad.py
+
+# Every test: CAD (both camera profiles) + ROS pure-Python; --docker adds colcon build/test in ROS 2 Humble
+scripts/test_all.sh
+scripts/test_all.sh --docker
 ```
 
 For ROS 2 on the Jetson, see [ros2_ws/README.md](ros2_ws/README.md) and [docs/hardware/JETSON_SETUP.md](docs/hardware/JETSON_SETUP.md).

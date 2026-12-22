@@ -7,7 +7,7 @@
 | JetPack 7.2.x (L4T 39.2.x) | Ubuntu 24.04, kernel 6.8 | **Jazzy** (EOL May 2029) | JetPack 7.2 added Orin support (https://forums.developer.nvidia.com/t/jetpack-7-2-jetson-software-goes-agentic-with-jetson-linux-39-2/372060). Fine for the **USB camera path**. Arducam CSI driver support was not verified |
 
 ROS EOL dates: https://docs.ros.org/en/jazzy/Releases.html, https://endoflife.date/ros-2.
-**Humble reaches end of life in May 2027.** If the project runs past mid-2027, plan a move to JetPack 7.2 + Jazzy. The ROS packages are plain rclpy and port almost unchanged.
+**Humble reaches end of life in May 2027.** If the project runs past mid-2027, plan a move to JetPack 7.2 + Jazzy. The ROS packages are plain rclpy: they build and pass all 47 tests unchanged in the `ros:jazzy-ros-base` container (2026-12-22).
 
 ## 1. Check what is flashed
 ```bash

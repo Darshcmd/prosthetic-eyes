@@ -16,7 +16,7 @@ from build123d import (
     export_step, export_stl, Polyline, make_face, revolve, Part,
 )
 
-OUT = Path(__file__).parent / "out" / os.environ.get("EYE_CAMERA", "ov9281_usb")
+OUT = Path(os.environ.get("EYE_OUT") or Path(__file__).parent / "out") / os.environ.get("EYE_CAMERA", "ov9281_usb")
 
 # ---------------------------------------------------------------- PARAMETERS
 R = 23.0              # eyeball outer radius (46 mm eye)

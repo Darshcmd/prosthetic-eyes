@@ -37,6 +37,8 @@ Repository: private GitHub repo `Darshcmd/prosthetic-eyes` (branch `master`).
 | CAD tests, `ov9281_usb` | 13 passed: watertight STL for every part, camera fits the shell, pupil covers the FOV, fork sweep clears the neighbour, no interference at 9 extreme poses, idler screw fits |
 | CAD tests, `pi_cam_v2` | 13 passed |
 | ROS pure-Python tests | driver 9, camera 4, perception 8, ego 26: all pass |
+| One-command runner | `scripts/test_all.sh` (CAD both profiles + ROS pure-Python): all pass; `--docker` adds colcon in Humble. Writes CAD exports to a temp dir, so `cad/out/` is never rewritten |
+| ROS 2 Jazzy container (same checks) | **passed**: `colcon build` 7/7, `colcon test` 47 tests, 0 failures, `sim.launch.py` 5 nodes, `/joint_states` 49.8 Hz |
 | ROS 2 Humble container: rosdep, colcon build, colcon test, launch sim | **passed**: rosdep install OK; `colcon build` 7/7 packages; `colcon test` 47 tests, 0 failures; URDF parses (base_link, then 2x pan, tilt, camera_optical); `sim.launch.py` starts all 5 nodes, `/joint_states` at 49.8 Hz, the first simulated game completes with no errors in the log |
 | Bug found in review and fixed | every `package.xml` had several dependencies in one `<exec_depend>` tag, so rosdep/colcon would misread them; split to one per tag |
 | Bug found by tests and fixed | the rear-shell STL was not watertight (sphere pole tessellation); poles moved inside the bosses |
@@ -69,4 +71,4 @@ Repository: private GitHub repo `Darshcmd/prosthetic-eyes` (branch `master`).
    - OV9281 at 120 fps on the Jetson, and its fisheye intrinsics
 3. **Cup tracker on hardware:** written (`eyes_perception/cup_tracker*`, same `/objects` format as the simulator) and tested on synthetic detections only. Gates, slot radius and swap timing are guesses; the projection is sensitive because the eyes sit 6 cm above the table.
 4. **Image 1 source:** not found. A reverse image search (Google Lens) on your photo is the quickest way. Not needed for the build.
-5. **ROS 2 Humble ends in May 2027.** Jazzy on JetPack 7.2 is the later path. The code is plain rclpy and should port with few changes (not tested).
+5. **ROS 2 Humble ends in May 2027.** Jazzy on JetPack 7.2 is the later path. **Tested in `ros:jazzy-ros-base`: builds unchanged, 47 tests pass, the simulator launch runs.** The JetPack 7.2 camera and driver stack is still untested.

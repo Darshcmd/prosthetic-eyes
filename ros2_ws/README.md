@@ -191,6 +191,8 @@ Verified on the Mac (Python 3.11 venv, no ROS):
 - `robot.launch.py` parses with the cup tracker; `cup_tracker` starts and publishes an empty `/objects` every `step_period` (no cameras)
 - `sim.launch.py`: 5 nodes up, `/joint_states` at about 50 Hz, a simulated game completes
 
+**Also verified in ros:jazzy-ros-base (2026-12-22):** the same build, 47 tests and sim launch, with no code changes.
+
 **Not run anywhere yet:**
 - RViz.
 - SCS0009 on real servos:
