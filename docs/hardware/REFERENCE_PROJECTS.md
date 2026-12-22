@@ -19,6 +19,10 @@ Target: a 3D-printed dual eye with a one-piece silver/grey glasses-shaped front 
 | Ikkalebob — "DIY Compact 3D Printed Animatronic Eye Mechanism" (2019) | https://www.instructables.com/DIY-Compact-3D-Printed-Animatronic-Eye-Mechanism | Same author family, snap-in eyes, lids | Low (style differs: no glasses frame) |
 | Thingiverse wink-capable compact eye | https://www.thingiverse.com/thing:2668124 | Compact eye with separate lids | Low |
 | Rynnat — project-eye (CadQuery, 3x SG90) | https://github.com/Rynnat/project-eye | 3 SG90 servos (matches the count), eyelids | Low (single eye) |
+| MakerWorld "Big Animatronic Eyes (4 servos)": checked visually | (above) | — | **No**: black boxy frames, no glasses frame |
+| Ikkalebob "3D Printed Animatronic Eye Mechanism on the Cheap": checked visually | https://www.instructables.com/3D-Printed-Animatronic-Eye-Mechanism-on-the-Cheap/ | — | **No**: single eye |
+| Tioh — "Movable eyes for the ping pong ball with eyelid" (Thingiverse search hit, thumbnail did not load) | https://www.thingiverse.com/thing:217178 | 40 mm ping-pong eyes with eyelid shells, similar eye size | Low, unchecked |
+| kakiemon — "animatronic eye mechanics with adjustable eye distance" (Thingiverse search hit, thumbnail did not load) | https://www.thingiverse.com/thing:4058084 | Dual eye, adjustable spacing | Low, unchecked |
 
 Next step for the user: run a reverse image search (Google Lens or Bing Visual Search) on image 1. That is the fastest way to find it. The project does not depend on image 1: our CAD is original.
 

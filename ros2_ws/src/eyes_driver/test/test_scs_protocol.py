@@ -90,3 +90,36 @@ def test_scs_tool_set_id_unlocks_writes_locks(monkeypatch):
     monkeypatch.setattr(scs_tool, 'ScsBus', FakeBus)
     assert scs_tool.main(['--port', 'x', 'set-id', '1', '3']) == 0
     assert calls == [(1, 48, 0), (1, 5, 3), (3, 48, 1)]
+
+
+def test_bus_survives_corrupt_and_missing_replies():
+    """Regression (review t3): checksum error raised through the driver; silent servo stalled it."""
+    import time as _t
+    from eyes_driver import scs_protocol as scs
+
+    class FakeSerial:
+        timeout = 0.005
+        in_waiting = 0
+
+        def __init__(self, reply):
+            self.reply = reply
+
+        def reset_input_buffer(self):
+            pass
+
+        def write(self, pkt):
+            pass
+
+        def read(self, n):
+            r, self.reply = self.reply, b''
+            return r
+
+    bus = scs.ScsBus.__new__(scs.ScsBus)
+    bus.big_endian, bus.echo, bus.errors = True, False, 0
+    bus.ser = FakeSerial(bytes([0xFF, 0xFF, 1, 4, 0, 2, 0, 0x00]))  # bad checksum
+    assert bus.read_word(1, scs.ADDR_PRESENT_POSITION) is None
+    bus.ser = FakeSerial(b'')
+    t0 = _t.monotonic()
+    assert bus.read_word(1, scs.ADDR_PRESENT_POSITION) is None
+    assert _t.monotonic() - t0 < 0.02
+    assert bus.errors == 2

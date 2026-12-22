@@ -92,6 +92,9 @@ BASE_T = 3.0
 BASE_HALF_X, BASE_Y0, BASE_Y1 = 64.0, -42.0, 22.0
 FOOT_R, FOOT_H = 5.0, 8.0
 M3_CLEAR = 3.4
+M3_TAP_D = 2.5                # printed pilot, the M3 screw cuts its own thread
+M3_CSK_D, M3_CSK_K = 6.0, 1.7  # DIN 7991 countersunk head: diameter, height
+IDLER_SCREW_L = 10.0           # M3x10 countersunk; head sits flush in the inner arm face
 
 # ---------------------------------------------------------------- derived
 XBAR_TOP = -R - XBAR_GAP
@@ -202,11 +205,13 @@ def camera_cradle() -> Part:
 
 
 def idler_bushing() -> Part:
-    """Printed bushing: slides into the eye idler bore, M3 screw through it from the fork arm."""
+    """Printed bushing: screwed to the fork arm, turns inside the eye idler bore.
+
+    The M3 screw self-taps into the 2.5 mm pilot, so no nut is needed inside the eye."""
     L = BOSS_FACE - BOSS_IN - 0.5                     # sleeve inside the boss bore
     b = cyl_x(IDLER_BORE_D / 2 - CLR / 2, 0, L)
     b = b + cyl_x(4.0, L, L + ARM_GAP_IDLER)          # shoulder = spacer between boss and arm
-    return b - cyl_x(M3_CLEAR / 2, -1, 50)
+    return b - cyl_x(M3_TAP_D / 2, -1, 50)
 
 
 # ---------------------------------------------------------------- fork
@@ -226,6 +231,9 @@ def fork() -> Part:
     # servo boss clearance between arm and eye (horn swings here)
     # idler screw hole
     f = f - cyl_x(M3_CLEAR / 2, x_idl0 - 1, x_idl1 + 1)
+    # 90 deg countersink so the head stays flush: the two inner arms are only 5 mm apart
+    csk_r = M3_CSK_D / 2 + 0.1
+    f = f - Pos(x_idl0 - 0.5 + csk_r / 2, 0, 0) * Rot(0, 90, 0) * Cone(csk_r + 0.5, 0.5, csk_r)
     # pan horn interface on crossbar underside
     f = f - cyl_z(HORN_HUB_D / 2, XBAR_BOT - 1, XBAR_BOT + HORN_HUB_DEPTH)
     f = f - cyl_z(HORN_SCREW_ACCESS_D / 2 - 0.5, XBAR_BOT - 1, XBAR_TOP + 1)

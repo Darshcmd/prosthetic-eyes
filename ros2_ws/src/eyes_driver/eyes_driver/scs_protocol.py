@@ -94,11 +94,14 @@ class ScsBus:
     """Half-duplex bus over a USB-TTL adapter. The adapter echoes nothing
     (URT-1 / Waveshare adapter handle direction); if yours echoes TX, set echo=True."""
 
-    def __init__(self, port, baud=1_000_000, timeout=0.02, big_endian=True, echo=False):
+    def __init__(self, port, baud=1_000_000, timeout=0.005, big_endian=True, echo=False):
+        """timeout: max wait for one status reply (s). 1 Mbps reply + USB latency is ~1-2 ms;
+        keep it small so a silent servo cannot stall the control loop."""
         import serial  # pyserial; imported here so the protocol module has no hard dep
         self.ser = serial.Serial(port, baud, timeout=timeout)
         self.big_endian = big_endian
         self.echo = echo
+        self.errors = 0  # corrupted or missing replies, for diagnostics
 
     def _txrx(self, packet, expect_reply=True):
         self.ser.reset_input_buffer()
@@ -108,12 +111,17 @@ class ScsBus:
         if not expect_reply:
             return None
         buf = b''
-        deadline = time.monotonic() + self.ser.timeout * 3
+        deadline = time.monotonic() + self.ser.timeout
         while time.monotonic() < deadline:
             buf += self.ser.read(max(1, self.ser.in_waiting))
-            res = parse_status(buf)
+            try:
+                res = parse_status(buf)
+            except ValueError:  # corrupted byte on the bus: drop this reply, never crash
+                self.errors += 1
+                return None
             if res:
                 return res
+        self.errors += 1
         return None
 
     def ping(self, sid):

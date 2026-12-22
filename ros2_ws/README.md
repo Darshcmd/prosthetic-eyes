@@ -9,7 +9,7 @@ Two camera eyeballs on 2-axis bus-servo gimbals, Jetson AGX Orin, ROS 2 Humble.
 | `eyes_description` | ament_python | URDF/xacro: 46 mm eyes, IPD 64 mm, z 0.06 m, pan ±0.61, tilt ±0.44 rad, camera optical frames **10 mm** in front of the rotation centre (lens tip at 11.2 mm); `view.launch.py` (RViz + sliders) |
 | `eyes_driver` | ament_python | Feetech SCS0009 protocol written in pure Python (`scs_protocol.py`), calibration (`servo_model.py`), `servo_driver` node with a `mock` mode |
 | `eyes_camera` | ament_python | `eye_camera` node. Default: **Waveshare OV9281 1MP Mono USB Camera (A)**, UVC MJPEG 1280x720 up to 120 fps, published as **mono8**. Plan B: CSI IMX219 via `nvarguscamerasrc`. Also a video-file source |
-| `eyes_perception` | ament_python | `fovea` node: a software fovea, the centre crop for `fov_deg` (default 40° horizontal), publishing `/{side}_eye/fovea/image_raw` + `fovea/camera_info`. `detector` node: YOLO if a model is given, otherwise grey-level blobs (mono) or colour blobs (bgr). `projection.py`: pixel + joints to a bearing, table point or stereo point |
+| `eyes_perception` | ament_python | `fovea` node: a software fovea, the centre crop for `fov_deg` (default 40° horizontal), publishing `/{side}_eye/fovea/image_raw` + `fovea/camera_info`. `detector` node: YOLO if a model is given, otherwise grey-level blobs (mono) or colour blobs (bgr). `projection.py`: pixel + joints to a bearing, table point or stereo point. `cup_tracker` node: detections to `/objects` slot events on hardware |
 | `eyes_ego` | ament_python | Research core. Pure numpy library: belief, world models A/B, IMM baseline, gaze planner, cup-game simulator, person follow. Nodes: `memory_node`, `gaze_planner_node`, `sim_node`, `person_follow_node` |
 | `eyes_bringup` | ament_python | `sim.launch.py`, `robot.launch.py`, `config/world.yaml` (shared world and swap prior), `udev/99-eye-servos.rules`, `udev/99-eye-cameras.rules` |
 
@@ -73,7 +73,7 @@ ros2 run eyes_driver servo_driver --mock             # mock servos only
 
 # Hardware
 sudo cp src/eyes_bringup/udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
-ros2 launch eyes_bringup robot.launch.py                        # servos + OV9281 + fovea + detectors + memory + planner
+ros2 launch eyes_bringup robot.launch.py                        # servos + OV9281 + fovea + detectors + cup tracker + memory + planner
 ros2 launch eyes_bringup robot.launch.py fov_deg:=25            # narrower fovea (also set view_hfov in world.yaml)
 ros2 launch eyes_bringup robot.launch.py follow_person:=true yolo_model:=yolov8n.engine fov_deg:=120
 ros2 launch eyes_camera cameras.launch.py source:=file left_file:=l.mp4 right_file:=r.mp4   # offline
@@ -123,6 +123,15 @@ python3 -m eyes_ego.world_model_gru --epochs 15           # world model A vs B p
 - **World model A:** constant velocity, no interpenetration and containment (`world_model.py`).
   **World model B:** a GRU that predicts a cup's destination from the first 30% of the swap (`world_model_gru.py`, optional torch).
   **IMM baseline:** `IMMTracker`, a constant-velocity filter and a constant-position filter, mixed.
+- **Cup tracker (hardware `/objects`).** `eyes_perception/cup_tracker.py` (pure Python) and `cup_tracker_node.py` replace `sim_node` on the robot.
+  - Each cup or ball detection's bottom-centre pixel is projected onto the table (z = `slot_z`) with `projection.point_on_plane`.
+  - Cups are identical, so there is no re-ID. Tracks use constant velocity, greedy nearest-neighbour matching inside a gate and an alpha-beta filter.
+  - Frame reliability is `blur_weight(servo speed)`. Saccade frames (weight < 1) correct tracks with reduced gain, never start tracks and never count balls.
+  - Every `step_period` it publishes one `/objects` message with sim_node's fields:
+    - a track that rested at slot i and now rests at slot j gives `prev_slot=i, slot=j` (seen swap);
+    - a moving track that leaves the view or stays occluded gives `prev_slot=i, slot=-1`, with `velocity` set so that memory_node's extrapolation lands on world model A's predicted partner;
+    - a ball seen at a slot in 2 or more steady frames gives a `ball` object.
+  - `confidence` of a cup event is the observed fraction of its path (1.0 for a seen swap). This is the variable that should explain the prediction gain (CONCEPT_REVIEW §2). The node logs it for each partial swap.
 - **Person follow.** It combines an appearance histogram (colour, or grey-level on mono; hook for OSNet) with a constant-velocity gate that coasts through occlusion.
 
 ## Results obtained on a Mac (real runs)
@@ -169,7 +178,7 @@ These must be measured again on recorded real swaps.
 ## Verified vs unverified
 
 Verified on the Mac (Python 3.11 venv, no ROS):
-- pytest: eyes_driver 7, eyes_camera 4, eyes_perception 4, eyes_ego 24, all pass.
+- pytest: eyes_driver 9, eyes_camera 4, eyes_perception 8 (4 of them the cup tracker), eyes_ego 26, all pass. Includes regression tests for the 4 code bugs found by the independent review (docs/REPORT.md §3).
 - SCS packet encode/decode, checksum and sync write; calibration; mock servo dynamics.
 - Belief, planner, gain-per-time, cup-game simulator, world model A, GRU training, IMM, kinematics/projection, fovea crop + intrinsics, mono/colour blobs, and person follow.
 - xacro expands.
@@ -177,8 +186,9 @@ Verified on the Mac (Python 3.11 venv, no ROS):
 - Node logic for sim, memory and planner runs with stubbed rclpy.
 
 **Verified in a ROS 2 Humble container (ros:humble-ros-base, arm64, 2026-12-22):**
-- rosdep install, `colcon build` (7/7), `colcon test` (39 tests, 0 failures)
+- rosdep install, `colcon build` (7/7), `colcon test` (47 tests, 0 failures)
 - message generation, and the URDF via `check_urdf`
+- `robot.launch.py` parses with the cup tracker; `cup_tracker` starts and publishes an empty `/objects` every `step_period` (no cameras)
 - `sim.launch.py`: 5 nodes up, `/joint_states` at about 50 Hz, a simulated game completes
 
 **Not run anywhere yet:**
@@ -197,9 +207,13 @@ Verified on the Mac (Python 3.11 venv, no ROS):
   - the 120° intrinsics;
   - the 10 mm camera offset, which must match the CAD.
 - YOLO/TensorRT on mono images, and person_follow_node on real video.
-- Missing on hardware: a cup tracker that turns fovea detections into `/objects` slot events. `projection.point_on_plane` and `nearest_slot` are the building blocks.
-  Until it exists, the cup game runs only in `sim.launch.py`.
-- The blur threshold, swap timing and servo speed values are guesses.
+- The cup tracker on real cameras. Its logic is tested only on synthetic table points. Unverified:
+  - table points from the bottom edge of a box at a grazing angle: the eyes are 0.06 m above the table, so a 1-pixel error moves the point by centimetres;
+  - the gate (0.06 m), slot radius (0.04 m), filter gains, `swap_duration` (1.0 s) and `max_missed`;
+  - whether the blob or YOLO detector finds cups and balls on mono images;
+  - joint/image time alignment: the node uses the latest `/joint_states`, not the angles at exposure time;
+  - lifted cups, hands over the cups, and swaps that span a step boundary (these are reported one step late).
+- The blur threshold, swap timing and servo speed values are guesses. The tracker and memory_node share `blur_threshold`.
 
 ## Assumptions
 

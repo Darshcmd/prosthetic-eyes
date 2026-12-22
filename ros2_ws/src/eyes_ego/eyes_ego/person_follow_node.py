@@ -18,7 +18,7 @@ from sensor_msgs.msg import CameraInfo, Image, JointState
 from vision_msgs.msg import Detection2DArray
 
 from . import kinematics as kin
-from .person_follow import PersonFollower, color_histogram
+from .person_follow import PersonFollower, color_histogram, compensate_ego_motion
 
 
 class PersonFollowNode(Node):
@@ -36,6 +36,7 @@ class PersonFollowNode(Node):
         self.image = None
         self.K = None
         self.joints = {n: 0.0 for n in kin.JOINTS}
+        self.prev_angles = None
         self.pub = self.create_publisher(GazeCommand, 'gaze/command', 10)
         self.create_subscription(Image, 'image', self.on_image, 2)
         self.create_subscription(CameraInfo, 'camera_info', self.on_info, 2)
@@ -76,6 +77,11 @@ class PersonFollowNode(Node):
             else:
                 c, f, _ = min(dets, key=lambda t: (t[0][0] - w / 2) ** 2 + (t[0][1] - h / 2) ** 2)
             self.follower.select(c, f)
+        cur = (self.joints['left_eye_pan'], self.joints['left_eye_tilt'])
+        if self.prev_angles is not None:
+            compensate_ego_motion(self.follower, self.K, kin.EYE_CENTERS['left'], self.prev_angles,
+                                  cur, self.get_parameter('assumed_distance').value)
+        self.prev_angles = cur
         pos, _ = self.follower.update([(c, f) for c, f, _ in dets])
         if pos is None or not self.follower.active:
             return

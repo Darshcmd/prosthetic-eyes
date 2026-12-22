@@ -29,6 +29,7 @@ class ServoDriver(Node):
         self.declare_parameter('goal_speed', 0)      # 0 = max speed (verify unit on hardware)
         self.declare_parameter('mock_sec_per_60deg', 0.1)
         self.declare_parameter('mock_tau', 0.03)
+        self.declare_parameter('reply_timeout', 0.005)  # s per read; silent servos are polled 1 tick in 25
         g = lambda n: self.get_parameter(n).value  # noqa: E731
 
         self.cal = self._load_cal(g('calibration'))
@@ -39,7 +40,8 @@ class ServoDriver(Node):
             self.bus = MockBus(ids, g('mock_tau'), g('mock_sec_per_60deg'))
             self.get_logger().info('mock servo bus')
         else:
-            self.bus = scs.ScsBus(g('port'), g('baud'), big_endian=g('big_endian'))
+            self.bus = scs.ScsBus(g('port'), g('baud'), timeout=g('reply_timeout'),
+                                  big_endian=g('big_endian'))
             for name, c in self.cal.items():
                 if not self.bus.ping(c.id):
                     self.get_logger().error(f'servo {c.id} ({name}) does not answer ping')
@@ -47,6 +49,8 @@ class ServoDriver(Node):
                 if g('goal_speed'):
                     self.bus.write_word(c.id, scs.ADDR_GOAL_SPEED, g('goal_speed'))
         self.last = {n: 0.0 for n in self.cal}
+        self.fails = {c.id: 0 for c in self.cal.values()}
+        self.ticks = 0
         self.pub = self.create_publisher(JointState, 'joint_states', 10)
         self.create_subscription(JointState, 'joint_commands', self.on_cmd, 10)
         self.create_timer(self.dt, self.tick)
@@ -81,8 +85,19 @@ class ServoDriver(Node):
             self.bus.step(self.dt)
             ticks = self.bus.read_positions()
         else:
-            ticks = {c.id: self.bus.read_word(c.id, scs.ADDR_PRESENT_POSITION)
-                     for c in self.cal.values()}
+            self.ticks += 1
+            ticks = {}
+            for c in self.cal.values():
+                if self.fails[c.id] >= 3 and self.ticks % 25:
+                    continue  # silent servo: retry 2x per second, do not stall the loop
+                t = self.bus.read_word(c.id, scs.ADDR_PRESENT_POSITION)
+                if t is None:
+                    self.fails[c.id] += 1
+                    if self.fails[c.id] == 3:
+                        self.get_logger().error(f'servo {c.id} stopped answering')
+                else:
+                    self.fails[c.id] = 0
+                ticks[c.id] = t
         msg = JointState()
         msg.header.stamp = self.get_clock().now().to_msg()
         for name, c in self.cal.items():

@@ -48,3 +48,21 @@ def test_no_interference_at_extreme_poses():
     res = subprocess.run([sys.executable, str(Path(__file__).parent / "check.py")], capture_output=True, text=True,
                          cwd=Path(__file__).parent)
     assert res.returncode == 0, res.stdout[-2000:]
+
+
+def test_idler_screw_fits():
+    """Regression (review): two socket heads clashed in the 5 mm gap and the nut had no room."""
+    face_gap = 2 * (eyes.IPD / 2 - eyes.IDLER_ARM_X0 - eyes.IDLER_ARM_T)
+    assert face_gap > 0
+    # countersunk head flush, at least 2 mm of arm left under it
+    assert eyes.IDLER_ARM_T - eyes.M3_CSK_K >= 2.0
+    # screw passes arm + shoulder and ends inside the sleeve (tapped, no nut)
+    sleeve = eyes.BOSS_FACE - eyes.BOSS_IN - 0.5
+    through = eyes.IDLER_ARM_T + eyes.ARM_GAP_IDLER
+    assert through + 3.0 <= eyes.IDLER_SCREW_L <= through + sleeve
+    f = eyes.fork()
+    x_face = -eyes.IDLER_ARM_X0 - eyes.IDLER_ARM_T
+    # countersink present: no material at the head rim just inside the face
+    import build123d as bd
+    probe = bd.Pos(x_face + 0.3, 0, 2.6) * bd.Box(0.2, 0.2, 0.2)
+    assert (f & probe).volume < 1e-6

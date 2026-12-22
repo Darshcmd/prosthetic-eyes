@@ -34,7 +34,7 @@ Verified-price items only (1–4, 8, 9): ₹15,953 ≈ US$173. Estimated items (
 | Servo mounting tabs (Ø2.0 holes, 28.5 mm spacing) into Ø1.7 pilots in fork arms and base towers | M2 x 6 self-tapping pan head | 8 | 2 per servo |
 | Horn to eyeball boss / fork crossbar | M2 x 5 self-tapping | 8 | 2 per horn; pilot holes drilled on assembly (no SCS0009 horn drawing found) |
 | Horn to servo spline | horn screw supplied with the servo | 4 | put in through the 6 mm access hole |
-| Tilt idler | M3 x 12 socket cap + M3 nylock nut + printed idler bushing | 2 sets | the bushing (5.0 mm OD) runs in the 5.2 mm eyeball bore |
+| Tilt idler | M3 x 10 countersunk (DIN 7991) + printed idler bushing | 2 sets | screw self-taps into the bushing's 2.5 mm pilot (no nut); the bushing (5.0 mm OD) turns in the 5.2 mm eyeball bore; flush head because the inner arms are 5 mm apart |
 | Camera board to cradle posts (Ø2 holes on 21 x 21 mm, OV9281) | M2 x 8 self-tapping | 8 | 4 per eye; Pi Camera v2 profile: M2 x 4 |
 | Front cap to rear shell | none | — | spigot press fit, plus a drop of CA glue if loose |
 | Base mounting feet | M3 x 16 + nut | 4 | Ø3.4 through holes |

@@ -1,4 +1,4 @@
-"""Hardware: bus servos, both CSI cameras, detector, memory, planner (+ optional person follow).
+"""Hardware: bus servos, both cameras, detectors, cup tracker, memory, planner (+ optional person follow).
 
   ros2 launch eyes_bringup robot.launch.py
   ros2 launch eyes_bringup robot.launch.py follow_person:=true yolo_model:=yolov8n.engine
@@ -54,8 +54,8 @@ def generate_launch_description():
             launch_arguments={'source': LC('camera_source'),
                               'encoding': LC('camera_encoding')}.items()),
         *perception,
-        # The cup tracker that turns detections into /objects (slot events) is not written
-        # yet on hardware; memory_node runs but only receives /objects from your tracker.
+        # Cup tracker: fovea detections -> /objects slot events (hardware twin of sim_node)
+        Node(package='eyes_perception', executable='cup_tracker', parameters=[world]),
         Node(package='eyes_ego', executable='memory_node', parameters=[world]),
         Node(package='eyes_ego', executable='gaze_planner_node',
              parameters=[world, {'strategy': LC('strategy'), 'gaze_mode': LC('gaze_mode')}]),

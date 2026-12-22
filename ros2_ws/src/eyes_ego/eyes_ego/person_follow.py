@@ -80,6 +80,23 @@ class PersonFollower:
         return z, best
 
 
+def compensate_ego_motion(follower, K, eye_center, prev_angles, cur_angles, distance=2.0):
+    """Move the tracked pixel position by the image shift caused by the eye's own rotation.
+
+    Without this the prediction stays where the target was before the saccade, the gate
+    misses, and the tracker coasts away from the target. The target is assumed to sit
+    `distance` m along its previous bearing (the parallax error is small: 10 mm camera offset).
+    """
+    if follower.pos is None or np.allclose(prev_angles, cur_angles):
+        return
+    from . import kinematics as kin
+    ray = kin.pixel_to_bearing(follower.pos[0], follower.pos[1], K, *prev_angles)
+    pt = kin.camera_origin(eye_center, *prev_angles) + distance * ray
+    uv = kin.point_to_pixel(pt, eye_center, K, *cur_angles)
+    if uv is not None:
+        follower.pos = np.asarray(uv, float)
+
+
 # --- synthetic test scenario -------------------------------------------------
 def crossing_scenario(rng, frames=140, occluder=(300.0, 380.0), feat_noise=0.15, dims=64):
     """Target walks left->right; one distractor walks the same line the other way

@@ -59,6 +59,11 @@ def update(b, observation, view, n, p_swap, apply_swap, reliability=None, hint='
         return apply_swap(b, observation[1], observation[2])
     if kind == 'partial':
         i, h = observation[1], observation[2]
+        U = [j for j in U if j != i]  # partner is an unseen slot other than i (gaze may have moved)
+        if not U:
+            return b
+        if h not in U:  # extrapolation landed in view, on i, or nowhere: no usable hint
+            h = None
         if h is None or reliability is None or len(U) == 1:
             w = {j: 1.0 / len(U) for j in U}
         elif hint == 'oracle':

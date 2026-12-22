@@ -53,11 +53,11 @@ Follow [hardware/WIRING.md](hardware/WIRING.md) and [hardware/JETSON_SETUP.md](h
 
 Follow the assembly order in `cad/README.md`. Summary per eye:
 
-1. Camera onto the cradle, cable routed, cradle into the rear shell, cap pressed on.
-2. Set the servos to centre (position 511) **before** fixing any horn.
-3. Fix the tilt horn to the eyeball boss (centre recess, mark, drill 1.5 mm, M2x5 screws).
-4. Hold the eyeball in the fork. Push the tilt servo in through the arm window onto the horn, then screw its tabs.
-5. Fit the horn screw through the idler bore. Then fit the idler bushing and the M3 screw.
+1. Set the servos to centre (position 511, `scs_tool center <id>`) **before** fixing any horn.
+2. Fix the tilt horn to the boss of the **empty** rear shell (centre recess, mark, drill 1.5 mm, M2x5 screws).
+3. Hold the empty shell in the fork. Push the tilt servo in through the arm window onto the horn, then screw its tabs. Fit the horn screw with a precision screwdriver through the idler bore, across the empty shell.
+4. Fit the idler bushing and the M3x10 countersunk screw; it self-taps into the bushing.
+5. Camera onto the cradle, cable out of the rear slot, cradle down onto its ledge, cap pressed on. The camera goes in last because its back-side parts block the horn screw.
 6. Fix the pan horn under the crossbar. Mount the pan servo in its base tower, then press the fork onto the spline.
 7. Cable: rear slot, then down behind the crossbar, then through the base slot. Leave 60–80 mm of free length, and zip-tie it at the base.
 8. Move each joint by hand through its full range with power off. Nothing should touch. `check.py` already verifies this in CAD for pan ±35° and tilt ±25°.

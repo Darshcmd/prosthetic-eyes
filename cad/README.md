@@ -55,17 +55,20 @@ Fits use 0.2 mm clearance (`CLR`). If the shop's printer runs tight, raise `CLR`
 - 8x M2x8 self-tap screws (camera; OV9281 posts are 7 mm tall, Pi Camera posts are short, so use M2x4 there)
 - 8x M2x6 self-tap screws (servo tabs)
 - About 8x M2x5 screws for the horns: drill on assembly, see below
-- 2x M3x12 screws with nuts (idlers)
+- 2x M3x10 countersunk screws, DIN 7991 (idlers; they self-tap into the printed bushing, no nut)
 - 4x M3 screws to mount the base
 
 ## Assembly order (per eye)
 
-1. Screw the camera to the cradle posts with the lens forward. Plug in the cable: SH1.0 for OV9281 (header at the bottom), FFC for the Pi Camera (connector down). Route the cable round the bottom edge, or through the window, then out the rear slot. Drop the cradle onto the ledge in the rear shell; the flats key it against the bosses. Glue it with a drop of CA if loose.
-2. Press the front cap spigot into the rear shell.
-3. **Tilt horn:** center the horn hub in the 7.5 mm recess on the horn-side boss. Mark the horn holes, drill 1.5 mm, then screw the horn on.
-4. Hold the eyeball in the fork. Push the tilt servo in through the arm window from outside so its spline enters the horn. Screw the tabs in (M2x6).
-5. Put the horn screw in by reaching through the idler bore and across the eye interior with a thin screwdriver. Then insert the idler bushing and the M3 screw from the arm side.
-6. **Pan horn:** screw it under the crossbar the same way as the tilt horn (recess, mark, drill). Center both servos at position 511 before you fix the horns. Press the fork onto the pan servo spline and fit the horn screw through the crossbar access hole.
+The eyeball is fitted to its fork **empty**: the tilt horn screw is driven along the tilt axis, through the idler bore and across the shell, and the camera's back-side parts would block that path. The camera goes in last.
+
+1. **Tilt horn:** center the horn hub in the 7.5 mm recess on the horn-side boss of the empty rear shell. Mark the horn holes, drill 1.5 mm, then screw the horn on.
+2. Center the tilt servo at position 511. Hold the rear shell in the fork. Push the tilt servo in through the arm window from outside so its spline enters the horn. Screw the tabs in (M2x6).
+3. Fit the horn screw: pass a precision screwdriver (shaft under 5 mm) through the idler bore, across the empty shell, to the horn access hole.
+4. **Idler:** slide the bushing into the idler bore, shoulder outwards. Drive the M3x10 countersunk screw through the inner arm into the bushing; it cuts its own thread in the 2.5 mm pilot. The head sits flush in the countersink, because the two inner arms are only 5 mm apart. Check that the eye tilts freely.
+5. Screw the camera to the cradle posts with the lens forward. Plug in the cable: SH1.0 for OV9281 (header at the bottom), FFC for the Pi Camera (connector down). Feed the cable out through the rear slot, then lower the cradle onto the ledge from the front; the flats key it against the bosses. Glue it with a drop of CA if loose.
+6. Press the front cap spigot into the rear shell.
+7. **Pan horn:** screw it under the crossbar the same way as the tilt horn (recess, mark, drill). Center both servos at position 511 before you fix the horns. Press the fork onto the pan servo spline and fit the horn screw through the crossbar access hole.
 
 ## Verification status of dimensions
 

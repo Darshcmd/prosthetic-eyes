@@ -17,11 +17,12 @@ setup(
     zip_safe=True,
     maintainer='Prosthetic Eyes',
     maintainer_email='todo@example.com',
-    description='Object detector (YOLO or colour blobs) and pixel-to-bearing projection.',
+    description='Object detector (YOLO or colour blobs), pixel-to-bearing projection and cup tracker.',
     license='MIT',
     tests_require=['pytest'],
     entry_points={'console_scripts': [
         'detector = eyes_perception.detector_node:main',
         'fovea = eyes_perception.fovea_node:main',
+        'cup_tracker = eyes_perception.cup_tracker_node:main',
     ]},
 )
