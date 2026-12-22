@@ -64,7 +64,7 @@ flowchart LR
 
 ## Camera cable through the gimbal
 - Cut the supplied SH1.0 4-pin cable, or buy SH1.0 4-pin pigtails. Solder them to a thin USB-A plug lead: 28–30 AWG silicone wires, with D+ and D− twisted together, 50 cm or shorter.
-- Route the wires along the tilt axis first, then down along the pan axis. Leave a 15–20 mm service loop at each joint. Strain-relieve them with a zip tie or printed clip on the eyeball, the fork and the base.
+- Route to match the CAD: the lead leaves the eyeball through the rear slot (19 x 4 mm, just below centre), hangs down behind the fork crossbar, and goes through the camera slot in the base. Leave 60–80 mm of free length between the eyeball and the base clamp: pan ±35° twists this length, and tilt ±25° bends it. Strain-relieve the lead at the base with a zip tie.
 - Pin order on the SH1.0 header is **not verified**. Check it against the Waveshare wiki before soldering.
 
 ## Bring-up order

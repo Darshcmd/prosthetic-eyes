@@ -1,0 +1,16 @@
+# Shared world + swap prior. sim_node, memory_node and gaze_planner read this SAME file,
+# so p_swap, slot layout and the narrow virtual field of view agree everywhere.
+/**:
+  ros__parameters:
+    n_slots: 6
+    n_balls: 2
+    slot_x: 0.60          # m in front of base_link
+    slot_spacing: 0.12    # m between cup centres
+    slot_z: 0.0           # table top relative to base_link (base plate top)
+    p_swap: 0.5           # P(one swap per step), uniform over pairs
+    reliability: 0.7      # assumed world-model partner prediction reliability (brief)
+    hint_model: oracle    # oracle | noisy (see eyes_ego/gaze_planner.py)
+    view_hfov: 0.698      # rad = 40 deg software fovea (keep equal to fovea fov_deg); ~3 of 6 cups
+    view_vfov: 0.404      # rad, the same crop at 16:9
+    eyes: both            # both | left (left = the brief's single narrow eye)
+    step_period: 1.5      # s per cup-game step

@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<!-- Prosthetic Eyes: base plate + two 2-axis eye gimbals (see DESIGN.md).
+     pan: about z, + = look left. tilt: about y, + = look down. -->
+<robot name="prosthetic_eyes" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="ipd" value="0.064"/>
+  <xacro:property name="eye_z" value="0.06"/>
+  <xacro:property name="eye_r" value="0.023"/>
+  <xacro:property name="pan_lim" value="0.61"/>
+  <xacro:property name="tilt_lim" value="0.44"/>
+  <!-- camera optical center 10 mm in front of the eye rotation center (OV9281 lens tip at
+       11.2 mm; kinematics.CAMERA_OFFSET) -->
+  <xacro:property name="cam_x" value="0.010"/>
+
+  <material name="plate"><color rgba="0.3 0.3 0.3 1"/></material>
+  <material name="sclera"><color rgba="0.95 0.95 0.92 1"/></material>
+  <material name="iris"><color rgba="0.2 0.35 0.6 1"/></material>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 -0.0025"/>
+      <geometry><box size="0.06 0.14 0.005"/></geometry>
+      <material name="plate"/>
+    </visual>
+  </link>
+
+  <xacro:macro name="eye" params="side y">
+    <link name="${side}_eye_pan_link"/>
+    <joint name="${side}_eye_pan" type="revolute">
+      <parent link="base_link"/>
+      <child link="${side}_eye_pan_link"/>
+      <origin xyz="0 ${y} ${eye_z}"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-pan_lim}" upper="${pan_lim}" effort="0.2" velocity="10.0"/>
+    </joint>
+
+    <link name="${side}_eye_tilt_link">
+      <visual>
+        <geometry><sphere radius="${eye_r}"/></geometry>
+        <material name="sclera"/>
+      </visual>
+      <visual>
+        <origin xyz="${eye_r - 0.0005} 0 0" rpy="0 ${pi/2} 0"/>
+        <geometry><cylinder radius="0.008" length="0.002"/></geometry>
+        <material name="iris"/>
+      </visual>
+      <collision><geometry><sphere radius="${eye_r}"/></geometry></collision>
+    </link>
+    <joint name="${side}_eye_tilt" type="revolute">
+      <parent link="${side}_eye_pan_link"/>
+      <child link="${side}_eye_tilt_link"/>
+      <origin xyz="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${-tilt_lim}" upper="${tilt_lim}" effort="0.2" velocity="10.0"/>
+    </joint>
+
+    <!-- camera optical frame: z fwd, x right, y down; 10 mm ahead of the rotation center -->
+    <link name="${side}_camera_optical_frame"/>
+    <joint name="${side}_camera_optical_joint" type="fixed">
+      <parent link="${side}_eye_tilt_link"/>
+      <child link="${side}_camera_optical_frame"/>
+      <origin xyz="${cam_x} 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:eye side="left" y="${ipd/2}"/>
+  <xacro:eye side="right" y="${-ipd/2}"/>
+</robot>

@@ -1,0 +1,6 @@
+# Symlink the USB-TTL bus servo adapter to /dev/eye_servos.
+# Feetech URT-1 / Waveshare Bus Servo Adapter (A) use a CH340/CH343 USB-serial chip.
+# VERIFY with: udevadm info -a -n /dev/ttyUSB0 | grep -E 'idVendor|idProduct|serial'
+# and add ATTRS{serial}=="..." if more than one CH34x device is plugged in.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="eye_servos", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", SYMLINK+="eye_servos", MODE="0666"

@@ -1,0 +1,10 @@
+# Stable names for the two OV9281 USB cameras, keyed by the PHYSICAL USB PORT (both cameras
+# have the same vendor/product/serial, so the port path is the only reliable key).
+# 1. Plug the LEFT eye camera in, then run:
+#      udevadm info -a -n /dev/video0 | grep -m1 'KERNELS=="[0-9]'
+#    and put that value (e.g. 1-2.1:1.0) in KERNELS below. Repeat for the RIGHT camera.
+# 2. ATTR{index}=="0" picks the capture node (each UVC camera also creates a metadata node).
+# 3. sudo cp 99-eye-cameras.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# Alternative without udev: use /dev/v4l/by-path/...-video-index0 directly as the device.
+SUBSYSTEM=="video4linux", KERNELS=="REPLACE_LEFT_PORT", ATTR{index}=="0", SYMLINK+="left_eye_cam", MODE="0666"
+SUBSYSTEM=="video4linux", KERNELS=="REPLACE_RIGHT_PORT", ATTR{index}=="0", SYMLINK+="right_eye_cam", MODE="0666"

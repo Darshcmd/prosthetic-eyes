@@ -1,0 +1,209 @@
+# Prosthetic Eyes: ROS 2 Humble workspace
+
+Two camera eyeballs on 2-axis bus-servo gimbals, Jetson AGX Orin, ROS 2 Humble.
+`../DESIGN.md` (v0.2) holds the numbers: joints, IDs, frames, signs, geometry and the camera. This workspace follows it.
+
+| Package | Type | What it does |
+|---|---|---|
+| `eyes_interfaces` | ament_cmake | `GazeCommand`, `Belief`, `ObjectBelief`, `ObjectState`, `ObjectStateArray` |
+| `eyes_description` | ament_python | URDF/xacro: 46 mm eyes, IPD 64 mm, z 0.06 m, pan ±0.61, tilt ±0.44 rad, camera optical frames **10 mm** in front of the rotation centre (lens tip at 11.2 mm); `view.launch.py` (RViz + sliders) |
+| `eyes_driver` | ament_python | Feetech SCS0009 protocol written in pure Python (`scs_protocol.py`), calibration (`servo_model.py`), `servo_driver` node with a `mock` mode |
+| `eyes_camera` | ament_python | `eye_camera` node. Default: **Waveshare OV9281 1MP Mono USB Camera (A)**, UVC MJPEG 1280x720 up to 120 fps, published as **mono8**. Plan B: CSI IMX219 via `nvarguscamerasrc`. Also a video-file source |
+| `eyes_perception` | ament_python | `fovea` node: a software fovea, the centre crop for `fov_deg` (default 40° horizontal), publishing `/{side}_eye/fovea/image_raw` + `fovea/camera_info`. `detector` node: YOLO if a model is given, otherwise grey-level blobs (mono) or colour blobs (bgr). `projection.py`: pixel + joints to a bearing, table point or stereo point |
+| `eyes_ego` | ament_python | Research core. Pure numpy library: belief, world models A/B, IMM baseline, gaze planner, cup-game simulator, person follow. Nodes: `memory_node`, `gaze_planner_node`, `sim_node`, `person_follow_node` |
+| `eyes_bringup` | ament_python | `sim.launch.py`, `robot.launch.py`, `config/world.yaml` (shared world and swap prior), `udev/99-eye-servos.rules`, `udev/99-eye-cameras.rules` |
+
+Conventions (REP-103): x forward, y left, z up. Pan is about z, and + looks left. Tilt is about y, and + looks down.
+Joints are `left_eye_pan`, `left_eye_tilt`, `right_eye_pan` and `right_eye_tilt`, with bus IDs 1-4. Angles are in radians and 0 is straight ahead.
+
+## Build on the Jetson (JetPack 6.x = Ubuntu 22.04)
+
+```bash
+sudo apt update && sudo apt install -y software-properties-common curl
+sudo add-apt-repository universe
+sudo curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key -o /usr/share/keyrings/ros-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu jammy main" | sudo tee /etc/apt/sources.list.d/ros2.list
+sudo apt update && sudo apt install -y ros-humble-ros-base ros-humble-rviz2 ros-humble-xacro \
+  ros-humble-robot-state-publisher ros-humble-joint-state-publisher-gui ros-humble-vision-msgs \
+  ros-humble-cv-bridge ros-humble-camera-calibration python3-colcon-common-extensions \
+  python3-rosdep python3-serial v4l-utils
+sudo rosdep init; rosdep update
+
+cd ~/prosthetic-eyes/ros2_ws
+source /opt/ros/humble/setup.bash
+rosdep install --from-paths src --ignore-src -y
+colcon build --symlink-install
+source install/setup.bash
+colcon test && colcon test-result --verbose
+```
+
+Notes:
+- `eye_camera` uses OpenCV with GStreamer. The JetPack apt OpenCV has it; `pip install opencv-python` does not and would shadow it.
+  If the GStreamer pipeline fails, the node falls back to plain OpenCV `CAP_V4L2` with the MJPG FOURCC. That path decodes on the CPU and is slower at 120 fps.
+- Check the camera modes with `v4l2-ctl -d /dev/left_eye_cam --list-formats-ext`. Expect MJPG 1280x720 at 120 fps.
+- YOLO: `pip install ultralytics`, then `yolo export model=yolov8n.pt format=engine` on the Orin. Pass `yolo_model:=yolov8n.engine`.
+  Mono frames are copied to 3 channels before YOLO, which was trained on colour images. Expect lower accuracy.
+- PyTorch is only needed for world model B. Use NVIDIA's JetPack wheel.
+
+## Cameras (DESIGN.md v0.2)
+
+- **Default: OV9281 USB (UVC), global shutter, mono, 120° lens.**
+  The Jetson pipeline is `v4l2src device=/dev/left_eye_cam ! image/jpeg,1280x720,120fps ! nvv4l2decoder mjpeg=1 ! nvvidconv ! GRAY8 ! appsink`.
+  Use `jetson:=false` for `jpegdec` on a PC.
+- **Stable device names.** Both cameras report identical IDs, so `udev/99-eye-cameras.rules` maps them by **USB port path** to `/dev/left_eye_cam` and `/dev/right_eye_cam`.
+  Fill in the two `KERNELS` values as the rule file explains. Without udev, pass `/dev/v4l/by-path/...-video-index0` as `left_device`/`right_device`.
+- **Software fovea = the brief's narrow view.** `fovea` crops the centre to `fov_deg` (default 40°) and shifts the intrinsics to match. `fov_deg` is an experiment variable.
+  The detectors run on the fovea. `world.yaml` `view_hfov` (0.698 rad = 40°) must equal `fov_deg`, so that the simulation's view matches the real one.
+  At 40° with cups 0.60 m ahead and 0.12 m apart, about 3 of 6 cups are in view.
+- **Plan B:** `camera_source:=argus camera_encoding:=bgr8` uses the IMX219 on CSI via `nvarguscamerasrc` (Arducam B0472 adapter).
+- **Intrinsics.** `eyes_camera/config/*_eye.yaml` are placeholders: fx = fy = 369.5, the pinhole value for 120° at 1280 px.
+  The lens is strongly distorted, so calibrate it (see below) before trusting bearings outside the image centre.
+
+## Run
+
+```bash
+# Everything mocked (no hardware): mock servos + fake cup game + memory + planner
+ros2 launch eyes_bringup sim.launch.py strategy:=ego gaze_mode:=linked rviz:=true
+#   strategy: ego | ig_no_pred | follow | scan | fixed
+#   gaze_mode: linked | independent | single ; the brief's one narrow eye: gaze_mode:=single eyes:=left
+#   sim_node logs "game N: truth .. guess .. accuracy X%"
+
+ros2 launch eyes_description view.launch.py          # URDF with joint sliders
+ros2 run eyes_driver servo_driver --mock             # mock servos only
+
+# Hardware
+sudo cp src/eyes_bringup/udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+ros2 launch eyes_bringup robot.launch.py                        # servos + OV9281 + fovea + detectors + memory + planner
+ros2 launch eyes_bringup robot.launch.py fov_deg:=25            # narrower fovea (also set view_hfov in world.yaml)
+ros2 launch eyes_bringup robot.launch.py follow_person:=true yolo_model:=yolov8n.engine fov_deg:=120
+ros2 launch eyes_camera cameras.launch.py source:=file left_file:=l.mp4 right_file:=r.mp4   # offline
+
+# Manual gaze: both eyes verge on a point 0.5 m ahead, 0.1 m left
+ros2 topic pub --once /gaze/command eyes_interfaces/msg/GazeCommand \
+  "{header: {frame_id: base_link}, mode: 0, use_fixation_point: true, fixation_point: {x: 0.5, y: 0.1, z: 0.06}}"
+
+# Research scripts (no ROS needed)
+python3 -m eyes_ego.cupgame --games 2000 --hint oracle    # strategy table
+python3 -m eyes_ego.world_model_gru --epochs 15           # world model A vs B partner accuracy
+```
+
+## Calibration (do this before trusting any angle)
+
+1. Power the servos from their own 5–6 V supply (BOM: 5 V 5 A through a 5 A fuse). Join its ground to the adapter ground. Plug the adapter into the Orin.
+2. Check the protocol on one servo at a time. `ScsBus('/dev/eye_servos').ping(1)` must return True.
+   Next, `read_word(1, 0x38)` at a known horn angle must give a plausible value near 511 at the centre.
+   A byte-swapped value means the endianness is wrong. If so, set `big_endian: false`.
+   SCS is big-endian and STS is little-endian, but this is **unverified**.
+3. Set the IDs. New servos come with ID 1. Connect **one servo at a time**, then run:
+   `ros2 run eyes_driver scs_tool --port /dev/eye_servos set-id 1 <new>`.
+   Use 1 = left pan, 2 = left tilt, 3 = right pan, 4 = right tilt. The tool unlocks the EPROM (register 48), writes the ID to register 5, then locks it again.
+   `scs_tool scan` lists the IDs on the bus. `scs_tool center <id>` moves a servo to 511 before you fit its horn.
+4. Start `servo_driver` with `config/calibration.yaml`. Send 0 to every joint.
+   For each joint, set `offset` (in ticks) until the eye looks straight ahead. Use the image centre on a far target.
+5. Send +0.3 rad to each pan joint. The eye must turn **left**; if it does not, set `direction: -1`.
+   Send +0.3 rad to each tilt joint. The eye must turn **down**.
+6. Measure the real limits by hand before setting `lower` and `upper`. The software defaults are ±0.52 / ±0.35 rad. The mechanical limits are ±0.61 / ±0.44 rad.
+7. Calibrate the cameras: `ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.025 image:=/left_eye/image_raw camera:=/left_eye`.
+   Try the fisheye model for the 120° lens. Replace `eyes_camera/config/*_eye.yaml`.
+
+## EGO design (what the code does)
+
+- **Memory.** `belief.JointSpace` keeps an exact joint belief over the C(6,2)=15 placements of two identical balls.
+  Marginals would lose the "not under the same cup" constraint and the correlations that partial swaps create.
+  `SlotBelief` is the per-object version for distinguishable objects. It supports container links, seen swaps, unseen diffusion and tempered detection likelihoods.
+- **Shared swap prior.** `p_swap`, the slot layout and the view live in one file, `eyes_bringup/config/world.yaml`. `sim_node`, `memory_node` and `gaze_planner_node` all read that file.
+- **Observations per step.** There are three cases:
+  - Both swapped cups are in view: the swap is seen exactly.
+  - One cup is in view: it leaves, and world model A extrapolates its velocity to the partner slot.
+  - Neither cup is in view: the belief spreads over the unseen pairs.
+  For blurred frames (gaze speed above `blur_threshold`), the event posterior is mixed with the "nothing seen" posterior, using weight `blur_weight`.
+- **Gaze planner.** It picks the view with the largest expected entropy reduction.
+  The nodes rank by **gain per unit time**: the gain over looking at nothing, divided by (saccade + dwell).
+  The baselines are fixed, scan and follow-most-probable.
+- **World model A:** constant velocity, no interpenetration and containment (`world_model.py`).
+  **World model B:** a GRU that predicts a cup's destination from the first 30% of the swap (`world_model_gru.py`, optional torch).
+  **IMM baseline:** `IMMTracker`, a constant-velocity filter and a constant-position filter, mixed.
+- **Person follow.** It combines an appearance histogram (colour, or grey-level on mono; hook for OSNet) with a constant-velocity gate that coasts through occlusion.
+
+## Results obtained on a Mac (real runs)
+
+**Cup-game table.** 6 cups, 2 balls, 10 steps, 50% swap per step, uniform over 15 pairs. A game counts as correct when the MAP equals the truth.
+The brief does not define its "70% prediction", so I ran two readings:
+- *oracle*: with probability 0.7 the partner is known exactly; otherwise nothing is known.
+- *noisy*: a guess is always given, and it is right 70% of the time.
+
+20,000 games per cell, oracle (95% CI ±0.7). Brief values in brackets.
+
+| Strategy | 3 view, no pred | 3 view, 70% | 2 view, 70% |
+|---|---|---|---|
+| Fixed gaze | 23.2 (23.8) | 43.3 (53.6) | 27.2 (42.0) |
+| Scan | 19.6 (19.5) | 40.0 (52.1) | 25.4 (41.6) |
+| Follow probable cups | 27.4 (27.9) | 54.7 (61.6) | 37.1 (48.2) |
+| Info gain, no prediction | 28.9 (28.6) | 55.3 (61.6) | 37.1 (48.0) |
+| Info gain + prediction (EGO) | 28.9 (28.6) | 55.3 (63.2) | 37.0 (52.5) |
+| All visible | 100 | 100 | 100 |
+
+The 2,000-game noisy-hint run is lower again: EGO scores 45.2 and 29.5 in the two 70% columns.
+
+What this shows:
+- **The no-prediction column reproduces the brief.**
+- **The prediction columns do not reproduce it.** They come out 6-15 points lower under both readings, so the brief's simulation must use a different prediction model. Check the original script before quoting 63.2%.
+- The memory gain from prediction holds: 28.9% becomes 55.3%.
+- **The gaze gain from prediction does not appear here.** EGO equals info gain without prediction, and "follow probable cups" is within 0.6 points.
+  That meets the brief's own stop condition ("report the memory result only") unless a better prediction model changes it.
+
+**Measured prediction reliability** (instead of the assumed 70%). Synthetic minimum-jerk half-ellipse swaps; the predictor sees the first 30% of the motion.
+- Model A (constant velocity): **50.1%** partner accuracy.
+- Model B (GRU): **86.0%**.
+- Chance is 20%.
+These must be measured again on recorded real swaps.
+
+**Full ROS node logic.** I ran sim_node, memory_node and gaze_planner_node on the Mac with stubbed rclpy, without servo dynamics. 400 games, oracle 0.7, 40° view, about 3 cups:
+- Linked: fixed 41.5%, scan 37.2%, follow 56.0%, ig_no_pred 51.5%, EGO 52.0%.
+- Single left eye: fixed 41.5%, follow 56.0%, EGO 53.5%.
+- **Independent eyes: EGO 99.5%.** Two eyes on different slots see the whole row.
+  Independent gaze therefore defeats the narrow-view premise. Use `single`/`eyes:=left` for the research test.
+
+**Person follow** (synthetic: crossing person, look-alike, occluder, 5 seeds). Motion gate + appearance gives 0 wrong matches and re-acquires the target. Appearance alone gives 14 wrong matches.
+
+## Verified vs unverified
+
+Verified on the Mac (Python 3.11 venv, no ROS):
+- pytest: eyes_driver 7, eyes_camera 4, eyes_perception 4, eyes_ego 24, all pass.
+- SCS packet encode/decode, checksum and sync write; calibration; mock servo dynamics.
+- Belief, planner, gain-per-time, cup-game simulator, world model A, GRU training, IMM, kinematics/projection, fovea crop + intrinsics, mono/colour blobs, and person follow.
+- xacro expands.
+- Every `.py` file compiles and passes pyflakes.
+- Node logic for sim, memory and planner runs with stubbed rclpy.
+
+**Verified in a ROS 2 Humble container (ros:humble-ros-base, arm64, 2026-12-22):**
+- rosdep install, `colcon build` (7/7), `colcon test` (39 tests, 0 failures)
+- message generation, and the URDF via `check_urdf`
+- `sim.launch.py`: 5 nodes up, `/joint_states` at about 50 Hz, a simulated game completes
+
+**Not run anywhere yet:**
+- RViz.
+- SCS0009 on real servos:
+  - endianness;
+  - the 0-1023 / 300° scale;
+  - registers 0x28/0x2A/0x2E/0x38;
+  - 1 Mbaud;
+  - whether the adapter echoes TX;
+  - the goal-speed unit.
+- The udev IDs for the servo adapter (assumed CH340 1a86:7523 / CH343 1a86:55d3) and the camera port paths (placeholders).
+- The OV9281 itself:
+  - the MJPEG 1280x720@120 mode;
+  - whether `nvv4l2decoder mjpeg=1 ! nvvidconv` can output GRAY8;
+  - the 120° intrinsics;
+  - the 10 mm camera offset, which must match the CAD.
+- YOLO/TensorRT on mono images, and person_follow_node on real video.
+- Missing on hardware: a cup tracker that turns fovea detections into `/objects` slot events. `projection.point_on_plane` and `nearest_slot` are the building blocks.
+  Until it exists, the cup game runs only in `sim.launch.py`.
+- The blur threshold, swap timing and servo speed values are guesses.
+
+## Assumptions
+
+- AGX Orin + JetPack 6 + Humble. ROS 1 is not supported.
+- The camera optical centre is 10 mm ahead of the eye rotation centre, on the gaze axis.
+- The table is at base_link z=0. Six cup slots are 0.60 m ahead, 0.12 m apart.
+- Swaps are uniform over all pairs, with at most one per step. `hint_model: oracle` is the default reading of "70% prediction".

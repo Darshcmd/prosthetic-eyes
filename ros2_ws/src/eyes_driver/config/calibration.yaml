@@ -1,0 +1,9 @@
+# Per-joint servo calibration. Fill in after the procedure in ros2_ws/README.md.
+# offset: ticks added at the servo side so that 0 rad = looking straight ahead.
+# direction: +1 or -1 so that + pan = look left and + tilt = look down.
+# lower/upper: software limits in rad (mechanical limits are +-0.61 pan, +-0.44 tilt).
+joints:
+  left_eye_pan:   {id: 1, offset: 0, direction: 1,  lower: -0.52, upper: 0.52}
+  left_eye_tilt:  {id: 2, offset: 0, direction: 1,  lower: -0.35, upper: 0.35}
+  right_eye_pan:  {id: 3, offset: 0, direction: 1,  lower: -0.52, upper: 0.52}
+  right_eye_tilt: {id: 4, offset: 0, direction: -1, lower: -0.35, upper: 0.35}
