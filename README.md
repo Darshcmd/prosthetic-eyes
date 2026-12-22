@@ -12,8 +12,11 @@ The research question, from the brief: when an eye cannot see the whole scene, h
 |---|---|
 | CAD | done; 13/13 tests for each camera profile, no collisions at 9 extreme poses; measure 2 dimensions on real parts before printing |
 | ROS 2 software | done; builds and passes 83 tests in ROS 2 Humble **and** Jazzy containers; simulator launch test passes; GitHub Actions CI on every push |
+| Tests | `scripts/test_all.sh` all pass; GitHub Actions (CAD + Python, colcon Humble, colcon Jazzy) passing; two independent reviews, 11 defects fixed |
 | Hardware | not built yet; parts list ≈ ₹17,000 (US$185) without printing |
 | Research result so far | memory gain reproduces in simulation; the gaze gain does **not** (see [Results](#results)) |
+
+**Final state:** everything that can be done without the parts is done and tested: CAD, the full ROS 2 stack (servo driver, cameras with fisheye calibration, YOLO and cup tracker, EGO memory and gaze, person follow with OSNet re-ID, simulator), CI and docs. The one step left is to [measure two dimensions on the real parts](#last-step-measure-the-real-parts-then-print), then print. Full summary: [docs/REPORT.md](docs/REPORT.md).
 
 ## How it works
 

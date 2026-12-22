@@ -1,6 +1,22 @@
-# Overnight report: Prosthetic Eyes, 2026-12-22
+# Report: Prosthetic Eyes, 2026-12-22
 
 Repository: private GitHub repo `Darshcmd/prosthetic-eyes` (branch `master`).
+
+## Final summary
+
+**State: everything that can be done without the parts is done and tested. The one step left is to measure two dimensions on the real parts, then print.**
+
+| Area | Final state | Evidence |
+|---|---|---|
+| CAD | 11 printed pieces (8 part types), two camera profiles, servo envelope matched to the Feetech SCS0009 drawing, camera matched to the Waveshare OV9281 drawing | 13/13 tests per profile; no collisions at 9 extreme poses |
+| ROS 2 software | 7 packages: servo driver, cameras with fisheye calibration, perception (fisheye fovea, YOLO, cup tracker), EGO (belief, world models A/B, gaze planner, person follow with OSNet re-ID, simulator) | 83 colcon tests, 0 failures (3 need the OSNet weights and pass with them); simulator launch test passes |
+| Testing | `scripts/test_all.sh` locally; Humble and Jazzy containers; GitHub Actions on every push | first CI run on `42a6d14`: CAD + pure-Python, colcon Humble, colcon Jazzy all passed |
+| Reviews | two independent code reviews | 11 defects found, all fixed (the first 6 with regression tests) |
+| Research | memory gain reproduces (29.5% to 55.3%); the gaze gain does not (ties "follow probable cups" within 0.1-0.6 points) | 20,000 simulated games per setting, two seeds (§5) |
+| Models | YOLO (COCO cup / sports ball / person) and OSNet re-ID, both measured on grey images | §4, [hardware/DETECTOR.md](hardware/DETECTOR.md) |
+| Docs | build guide, BOM (≈ ₹17,000 / US$185 without printing), wiring, Jetson setup, calibration, detector, research map, this report | [README](../README.md) |
+
+Not verified, because it needs the hardware: the servos on the bus, the cameras at 120 fps on the Jetson, a real lens calibration, YOLO and OSNet speed on the Orin, and the cup tracker on a real table (§6).
 
 ## 1. What was asked, and what was done
 
@@ -89,7 +105,8 @@ Everything that can be done without the parts is done. What is left needs the ha
    - YOLO TensorRT export and OSNet speed on the Orin; both on real OV9281 frames
 2. **Cup tracker on hardware:** written (`eyes_perception/cup_tracker*`, same `/objects` format as the simulator) and tested on synthetic detections only. Gates, slot radius and swap timing are guesses; the projection is sensitive because the eyes sit 6 cm above the table.
 3. **Image 1 source:** not found. A reverse image search (Google Lens) on your photo is the quickest way. Not needed for the build.
-4. **ROS 2 Humble ends in May 2027.** Jazzy on JetPack 7.2 is the later path. **Tested in `ros:jazzy-ros-base`: builds unchanged, 83 tests pass, the launch test passes.** The JetPack 7.2 camera and driver stack is still untested.
-5. **Last step: measure the real parts**, then set the CAD parameters, run `scripts/test_all.sh` and print:
+4. **Jetson inference details to check on first run:** onnxruntime's TensorRT provider may take minutes to build the OSNet engine on first use (enable its engine cache); a YOLO engine exported at one `imgsz` must be run at that size.
+5. **ROS 2 Humble ends in May 2027.** Jazzy on JetPack 7.2 is the later path. **Tested in `ros:jazzy-ros-base`: builds unchanged, 83 tests pass, the launch test passes.** The JetPack 7.2 camera and driver stack is still untested.
+6. **Last step: measure the real parts**, then set the CAD parameters, run `scripts/test_all.sh` and print:
    - horn stack height (`HORN_STACK`)
    - OV9281 back-side parts envelope and lens holder size (`CAMERAS["ov9281_usb"]`)
