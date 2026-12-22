@@ -2,8 +2,8 @@
 # Run every test in the repo.
 #   scripts/test_all.sh           CAD tests (both camera profiles) + ROS pure-Python tests
 #   scripts/test_all.sh --docker  also colcon build + colcon test in ros:humble-ros-base
-# Venv: uv venv -p 3.11 .venv && uv pip install --python .venv/bin/python build123d trimesh networkx shapely rtree scipy matplotlib pytest numpy opencv-python-headless
-# ROS pure-Python tests need: numpy, pytest, opencv-python-headless (no ROS install).
+# Venv: uv venv -p 3.11 .venv && uv pip install --python .venv/bin/python build123d trimesh networkx shapely rtree scipy matplotlib pytest numpy opencv-python-headless pyyaml
+# ROS pure-Python tests need: numpy, pytest, opencv-python-headless, pyyaml (no ROS install).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="${PY:-$ROOT/.venv/bin/python}"
@@ -26,13 +26,14 @@ done
 if [[ "${1:-}" == "--docker" ]]; then
   echo "== colcon (ros:humble-ros-base)"
   docker run --rm -v "$ROOT/ros2_ws:/src_ro:ro" ros:humble-ros-base bash -c '
-    set -e; source /opt/ros/humble/setup.bash
+    set -eo pipefail; source /opt/ros/humble/setup.bash
     apt-get update -qq >/dev/null; mkdir -p /ws && cp -r /src_ro/src /ws/src && cd /ws
     rosdep update -q >/dev/null 2>&1 || true
-    rosdep install --from-paths src --ignore-src -y -q --skip-keys "rviz2 joint_state_publisher_gui" >/dev/null
+    rosdep install --from-paths src --ignore-src -y -q --skip-keys "rviz2 joint_state_publisher_gui" >/dev/null 2>&1
     colcon build --event-handlers console_cohesion- 2>&1 | grep Summary
     colcon test --event-handlers console_direct- >/dev/null 2>&1 || true
-    colcon test-result --all | tail -1' || fail=1
+    colcon test-result --all | tail -1
+    colcon test-result --all >/dev/null' || fail=1
 fi
 
 find "$ROOT/cad" "$ROOT/ros2_ws" -name __pycache__ -prune -exec rm -rf {} +

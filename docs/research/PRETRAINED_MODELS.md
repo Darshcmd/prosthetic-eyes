@@ -13,7 +13,7 @@ Checked 2026-12-22. Goal: things usable before the hardware arrives.
 
 Kaggle: no Kaggle Models entry was found for OSNet, a cup detector or the cup game. That is a search result, not proof that none exist.
 
-How this maps to the code: `eyes_perception` takes detections as input. A COCO detector gives cup and person boxes with no new training. Ball under cup is handled by the belief in `eyes_ego`, not by the detector. OSNet supplies the embedding for `person_follow`.
+In the code: the `detector` node runs any COCO YOLO model (`yolo_model:=yolo11n.engine`); measurements are in [../hardware/DETECTOR.md](../hardware/DETECTOR.md). The ball under a cup is handled by the belief in `eyes_ego`, not by the detector. `person_follow_node` uses OSNet through `eyes_ego/reid.py` (`reid_embed:=onnx`); on grey crops of 6 people the 0.35 cosine gate kept every same-person view and rejected 91% of different people.
 
 ## Official drawings
 

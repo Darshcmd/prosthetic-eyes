@@ -41,8 +41,9 @@ Notes:
 - `eye_camera` uses OpenCV with GStreamer. The JetPack apt OpenCV has it; `pip install opencv-python` does not and would shadow it.
   If the GStreamer pipeline fails, the node falls back to plain OpenCV `CAP_V4L2` with the MJPG FOURCC. That path decodes on the CPU and is slower at 120 fps.
 - Check the camera modes with `v4l2-ctl -d /dev/left_eye_cam --list-formats-ext`. Expect MJPG 1280x720 at 120 fps.
-- YOLO: `pip install ultralytics`, then `yolo export model=yolov8n.pt format=engine` on the Orin. Pass `yolo_model:=yolov8n.engine`.
-  Mono frames are copied to 3 channels before YOLO, which was trained on colour images. Expect lower accuracy.
+- YOLO: `pip install ultralytics`, then `scripts/export_yolo_trt.sh yolo11n.pt` on the Orin. Pass `yolo_model:=yolo11n.engine`.
+  Mono frames are copied to 3 channels. Measured on 179 COCO images: grey keeps 85-94% of yolo11n cup boxes and costs about 0.04 in person score. See [docs/hardware/DETECTOR.md](../docs/hardware/DETECTOR.md).
+- Person re-ID (follow mode): OSNet x0_25 (MIT, Hugging Face `kaiyangzhou/osnet`). Export it once with `python -m eyes_ego.reid export osnet.pth osnet.onnx`, then pass `reid_embed:=onnx reid_weights:=osnet.onnx` (onnxruntime picks TensorRT, CUDA or CPU).
 - PyTorch is only needed for world model B. Use NVIDIA's JetPack wheel.
 
 ## Cameras (DESIGN.md v0.2)
@@ -52,12 +53,12 @@ Notes:
   Use `jetson:=false` for `jpegdec` on a PC.
 - **Stable device names.** Both cameras report identical IDs, so `udev/99-eye-cameras.rules` maps them by **USB port path** to `/dev/left_eye_cam` and `/dev/right_eye_cam`.
   Fill in the two `KERNELS` values as the rule file explains. Without udev, pass `/dev/v4l/by-path/...-video-index0` as `left_device`/`right_device`.
-- **Software fovea = the brief's narrow view.** `fovea` crops the centre to `fov_deg` (default 40°) and shifts the intrinsics to match. `fov_deg` is an experiment variable.
+- **Software fovea = the brief's narrow view.** With a fisheye (`equidistant`) camera_info, `fovea` remaps the centre `fov_deg` (default 40°) to a true pinhole image and publishes zero distortion, so downstream nodes use plain K. With a pinhole camera_info it crops the centre and shifts the intrinsics. `fov_deg` is an experiment variable.
   The detectors run on the fovea. `world.yaml` `view_hfov` (0.698 rad = 40°) must equal `fov_deg`, so that the simulation's view matches the real one.
   At 40° with cups 0.60 m ahead and 0.12 m apart, about 3 of 6 cups are in view.
 - **Plan B:** `camera_source:=argus camera_encoding:=bgr8` uses the IMX219 on CSI via `nvarguscamerasrc` (Arducam B0472 adapter).
-- **Intrinsics.** `eyes_camera/config/*_eye.yaml` are placeholders: fx = fy = 369.5, the pinhole value for 120° at 1280 px.
-  The lens is strongly distorted, so calibrate it (see below) before trusting bearings outside the image centre.
+- **Intrinsics.** Until you calibrate, `eye_camera` publishes the nominal fisheye model from the datasheet (f = 1.65 mm / 3 µm = 550 px, k = 0; `config/ov9281_nominal.yaml`).
+  It uses the first file it finds: `~/.ros/camera_info/<side>_eye.yaml` (written by `calibrate_eye`), then `config/<side>_eye.yaml`, then the nominal file.
 
 ## Run
 
@@ -75,7 +76,7 @@ ros2 run eyes_driver servo_driver --mock             # mock servos only
 sudo cp src/eyes_bringup/udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
 ros2 launch eyes_bringup robot.launch.py                        # servos + OV9281 + fovea + detectors + cup tracker + memory + planner
 ros2 launch eyes_bringup robot.launch.py fov_deg:=25            # narrower fovea (also set view_hfov in world.yaml)
-ros2 launch eyes_bringup robot.launch.py follow_person:=true yolo_model:=yolov8n.engine fov_deg:=120
+ros2 launch eyes_bringup robot.launch.py follow_person:=true yolo_model:=yolo11n.engine reid_embed:=onnx reid_weights:=osnet.onnx
 ros2 launch eyes_camera cameras.launch.py source:=file left_file:=l.mp4 right_file:=r.mp4   # offline
 
 # Manual gaze: both eyes verge on a point 0.5 m ahead, 0.1 m left
@@ -103,8 +104,8 @@ python3 -m eyes_ego.world_model_gru --epochs 15           # world model A vs B p
 5. Send +0.3 rad to each pan joint. The eye must turn **left**; if it does not, set `direction: -1`.
    Send +0.3 rad to each tilt joint. The eye must turn **down**.
 6. Measure the real limits by hand before setting `lower` and `upper`. The software defaults are ±0.52 / ±0.35 rad. The mechanical limits are ±0.61 / ±0.44 rad.
-7. Calibrate the cameras: `ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.025 image:=/left_eye/image_raw camera:=/left_eye`.
-   Try the fisheye model for the 120° lens. Replace `eyes_camera/config/*_eye.yaml`.
+7. Calibrate the cameras (stop `eye_camera` first): `ros2 run eyes_camera calibrate_eye --side left`, then `--side right`.
+   It fits the fisheye model, rejects a bad result and writes `~/.ros/camera_info/<side>_eye.yaml`. Board and steps: [docs/hardware/CALIBRATION.md](../docs/hardware/CALIBRATION.md).
 
 ## EGO design (what the code does)
 
@@ -132,7 +133,7 @@ python3 -m eyes_ego.world_model_gru --epochs 15           # world model A vs B p
     - a moving track that leaves the view or stays occluded gives `prev_slot=i, slot=-1`, with `velocity` set so that memory_node's extrapolation lands on world model A's predicted partner;
     - a ball seen at a slot in 2 or more steady frames gives a `ball` object.
   - `confidence` of a cup event is the observed fraction of its path (1.0 for a seen swap). This is the variable that should explain the prediction gain (CONCEPT_REVIEW §2). The node logs it for each partial swap.
-- **Person follow.** It combines an appearance histogram (colour, or grey-level on mono; hook for OSNet) with a constant-velocity gate that coasts through occlusion.
+- **Person follow.** It combines appearance (OSNet re-ID embedding with cosine distance, or a colour histogram fallback) with a constant-velocity gate that coasts through occlusion.
 
 ## Results obtained on a Mac (real runs)
 
@@ -178,7 +179,7 @@ These must be measured again on recorded real swaps.
 ## Verified vs unverified
 
 Verified on the Mac (Python 3.11 venv, no ROS):
-- pytest: eyes_driver 9, eyes_camera 4, eyes_perception 8 (4 of them the cup tracker), eyes_ego 26, all pass. Includes regression tests for the 4 code bugs found by the independent review (docs/REPORT.md §3).
+- pytest: eyes_driver 9, eyes_camera 12, eyes_perception 17, eyes_ego 41 (+3 that need the OSNet weights; they pass with them), all pass. Includes regression tests for the 4 code bugs found by the independent review (docs/REPORT.md §3).
 - SCS packet encode/decode, checksum and sync write; calibration; mock servo dynamics.
 - Belief, planner, gain-per-time, cup-game simulator, world model A, GRU training, IMM, kinematics/projection, fovea crop + intrinsics, mono/colour blobs, and person follow.
 - xacro expands.
@@ -186,12 +187,16 @@ Verified on the Mac (Python 3.11 venv, no ROS):
 - Node logic for sim, memory and planner runs with stubbed rclpy.
 
 **Verified in a ROS 2 Humble container (ros:humble-ros-base, arm64, 2026-12-22):**
-- rosdep install, `colcon build` (7/7), `colcon test` (47 tests, 0 failures)
+- rosdep install, `colcon build` (7/7), `colcon test` (83 tests, 0 failures, 3 skipped: they need the OSNet weights)
+- `test_sim_launch.py` (launch_testing): 5 nodes up, `/joint_states` ≥ 40 Hz, a game completes (about 19 s)
+- `fovea` node with a fisheye camera_info and `fov_deg:=25` from a launch file: publishes a 240x135 pinhole fovea, f = 541.3 px
 - message generation, and the URDF via `check_urdf`
 - `robot.launch.py` parses with the cup tracker; `cup_tracker` starts and publishes an empty `/objects` every `step_period` (no cameras)
 - `sim.launch.py`: 5 nodes up, `/joint_states` at about 50 Hz, a simulated game completes
 
-**Also verified in ros:jazzy-ros-base (2026-12-22):** the same build, 47 tests and sim launch, with no code changes.
+**Also verified in ros:jazzy-ros-base (2026-12-22):** the same build, 83 tests and the launch test, with no code changes.
+
+**CI:** `.github/workflows/ci.yml` runs the pure-Python and CAD tests, plus `colcon build` + `colcon test` in Humble and Jazzy containers, on every push.
 
 **Not run anywhere yet:**
 - RViz.
@@ -206,9 +211,10 @@ Verified on the Mac (Python 3.11 venv, no ROS):
 - The OV9281 itself:
   - the MJPEG 1280x720@120 mode;
   - whether `nvv4l2decoder mjpeg=1 ! nvvidconv` can output GRAY8;
-  - the 120° intrinsics;
+  - the real fisheye calibration (the tool is tested on synthetic boards only);
   - the 10 mm camera offset, which must match the CAD.
-- YOLO/TensorRT on mono images, and person_follow_node on real video.
+- YOLO TensorRT export and speed on the Orin; YOLO on real OV9281 frames (tested on grey-converted COCO photos only).
+- OSNet on real video (tested on jittered crops of 6 people in 2 photos) and its TensorRT speed; person_follow_node on real video.
 - The cup tracker on real cameras. Its logic is tested only on synthetic table points. Unverified:
   - table points from the bottom edge of a box at a grazing angle: the eyes are 0.06 m above the table, so a 1-pixel error moves the point by centimetres;
   - the gate (0.06 m), slot radius (0.04 m), filter gains, `swap_duration` (1.0 s) and `max_missed`;

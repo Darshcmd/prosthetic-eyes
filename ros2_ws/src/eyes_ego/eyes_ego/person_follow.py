@@ -1,7 +1,7 @@
 """Person-follow mode: keep looking at one chosen person among several.
 
-Appearance embedding (placeholder: colour histogram; swap in an OSNet / re-ID
-model through `embed_fn`) + constant-velocity prediction that coasts through
+Appearance embedding (colour histogram here; OSNet re-ID backends in reid.py, matched
+through `dist_fn`) + constant-velocity prediction that coasts through
 occlusions. The motion gate stops a look-alike far from the predicted position
 from stealing the track.
 """

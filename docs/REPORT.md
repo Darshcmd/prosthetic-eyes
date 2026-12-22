@@ -11,9 +11,9 @@ Repository: private GitHub repo `Darshcmd/prosthetic-eyes` (branch `master`).
 | Cameras in the eyeballs, Jetson AGX Orin | Camera chosen: Waveshare OV9281 USB (global shutter, 25x25 mm). Pi Camera v2 kept as Plan B with its own CAD profile | [hardware/CAMERA_DECISION.md](hardware/CAMERA_DECISION.md) |
 | ROS 1 or 2 | **ROS 2 Humble**. ROS 1 Noetic ended in May 2025 and does not run on JetPack 6 | [ros2_ws/](../ros2_ws/) |
 | Study the brief in depth | Concept, logic and learning review: 5 must-fix items, all implemented | [CONCEPT_REVIEW.md](CONCEPT_REVIEW.md) |
-| Person-tracking mode | Implemented (re-ID + motion gate + occlusion memory), tested on synthetic crossings | `ros2_ws/src/eyes_ego` |
+| Person-tracking mode | Implemented: OSNet re-ID (ONNX/torch, colour-histogram fallback) + motion gate + occlusion memory; tested on synthetic crossings and real person crops | `ros2_ws/src/eyes_ego` |
 | Servos (SG90 / MG996R / similar budget) | **Feetech SCS0009** bus servo (₹1,027): 10-bit position feedback, SG90 size. MG996R rejected: too big, no feedback | [hardware/SERVO_DECISION.md](hardware/SERVO_DECISION.md) |
-| Testing | CAD 13 tests x 2 profiles; ROS 47 tests; colcon build + launch in a ROS 2 Humble container; independent code review (see §3) | below |
+| Testing | CAD 13 tests x 2 profiles; ROS 83 tests (3 need OSNet weights); simulator launch test; Humble and Jazzy containers; GitHub Actions CI; two independent code reviews (see §3) | below |
 | Re-verify dimensions | Every CAD dimension traced to a source or marked **measure** | [cad/README.md](../cad/README.md) |
 | Guide, BOM, README | Step-by-step guide; BOM ≈ ₹17,000 (US$185) excluding printing | [BUILD_GUIDE.md](BUILD_GUIDE.md), [hardware/BOM.md](hardware/BOM.md), [README](../README.md) |
 | Research map | 10/10 brief papers verified, 17 more found, novelty check, 7 ranked experiments | [research/RESEARCH_MAP.md](research/RESEARCH_MAP.md) |
@@ -36,10 +36,10 @@ Repository: private GitHub repo `Darshcmd/prosthetic-eyes` (branch `master`).
 |---|---|
 | CAD tests, `ov9281_usb` | 13 passed: watertight STL for every part, camera fits the shell, pupil covers the FOV, fork sweep clears the neighbour, no interference at 9 extreme poses, idler screw fits |
 | CAD tests, `pi_cam_v2` | 13 passed |
-| ROS pure-Python tests | driver 9, camera 4, perception 8, ego 26: all pass |
+| ROS pure-Python tests | driver 9, camera 12, perception 17, ego 41 (+3 skipped without OSNet weights): all pass |
 | One-command runner | `scripts/test_all.sh` (CAD both profiles + ROS pure-Python): all pass; `--docker` adds colcon in Humble. Writes CAD exports to a temp dir, so `cad/out/` is never rewritten |
-| ROS 2 Jazzy container (same checks) | **passed**: `colcon build` 7/7, `colcon test` 47 tests, 0 failures, `sim.launch.py` 5 nodes, `/joint_states` 49.8 Hz |
-| ROS 2 Humble container: rosdep, colcon build, colcon test, launch sim | **passed**: rosdep install OK; `colcon build` 7/7 packages; `colcon test` 47 tests, 0 failures; URDF parses (base_link, then 2x pan, tilt, camera_optical); `sim.launch.py` starts all 5 nodes, `/joint_states` at 49.8 Hz, the first simulated game completes with no errors in the log |
+| ROS 2 Jazzy container (same checks) | **passed**: `colcon build` 7/7, `colcon test` 83 tests, 0 failures, 3 skipped; launch test passes in 19 s |
+| ROS 2 Humble container: rosdep, colcon build, colcon test, launch sim | **passed**: rosdep install OK; `colcon build` 7/7 packages; `colcon test` 83 tests, 0 failures, 3 skipped (was 47 before the last round); URDF parses (base_link, then 2x pan, tilt, camera_optical); `sim.launch.py` starts all 5 nodes, `/joint_states` at 49.8 Hz, the first simulated game completes with no errors in the log |
 | Bug found in review and fixed | every `package.xml` had several dependencies in one `<exec_depend>` tag, so rosdep/colcon would misread them; split to one per tag |
 | Bug found by tests and fixed | the rear-shell STL was not watertight (sphere pole tessellation); poles moved inside the bosses |
 | Bug found in review and fixed | the render and check labels had converge/diverge swapped |
@@ -50,8 +50,27 @@ Repository: private GitHub repo `Darshcmd/prosthetic-eyes` (branch `master`).
 | — servo driver | a silent servo stalled each tick by 60 ms (joint_states fell to 4 Hz). Fix: 5 ms reply timeout, poll silent servos 1 tick in 25 |
 | — CAD idler | two M3 socket heads clashed in the 5 mm gap between the inner arms, and the nylock nut had no room inside the eye. Fix: M3x10 countersunk, flush, self-tapping into a 2.5 mm pilot in the bushing |
 | — assembly order | the camera blocked the screwdriver path to the tilt horn screw. Fix: fit the empty eyeball first, camera last |
+| Second independent review (last round, read-only) | fisheye math checked numerically (remap vs `cv2.fisheye.projectPoints` < 1e-4 px); 5 defects found, all fixed: |
+| — CI | PyYAML missing from the pip list, so `eyes_camera` tests would fail on a clean runner. Fix: add `pyyaml` |
+| — `calibrate_eye` | views from an earlier run were mixed into a new calibration. Fix: clear old views when capture starts |
+| — `fov_deg:=25` launch example | the string became an integer parameter and would crash `fovea`. Fix: `ParameterValue(..., value_type=float)`; checked in rclpy: 240x135 fovea, f = 541.3 px |
+| — `test_all.sh --docker` | a colcon failure could still print ALL PASSED (no pipefail). Fix: `set -o pipefail` and a test-result exit check |
+| — docs | DETECTOR.md quoted the old 269x168 fovea; today it is 384x216 |
 
-## 4. Findings that matter for the research
+## 4. Last round: software that needed no hardware
+
+| Piece | What was done | Measured |
+|---|---|---|
+| Official drawings | SCS0009 CAD matched to the Feetech spec sheet drawing (0.05-0.15 mm changes); OV9281 drawing already matched | tab holes 28.5 mm, Ø2, confirmed |
+| Person re-ID | `eyes_ego/reid.py`: OSNet x0_25 (MIT weights from Hugging Face `kaiyangzhou/osnet`) via torch or ONNX, cosine distance, gate 0.35 | grey crops: 100% same-person kept, 91% different people rejected; colour histogram on grey has no usable threshold; ONNX = torch to 1.8e-6; 3.2 ms/crop ONNX on Mac CPU |
+| Detector | `yolo_backend.py`, `conf` 0.25, `scripts/export_yolo_trt.sh` | 179 COCO images: grey keeps 85-94% of yolo11n cup boxes; the small fovea costs more than grey |
+| Fisheye calibration | `calibrate_eye` (cv2.fisheye, quality gates), nominal intrinsics from the datasheet, camera_info loading | synthetic boards: fx 552.3 vs 552, RMS 0.21 px; rendered boards found and solved end to end |
+| Fisheye fovea | `fovea` remaps the fisheye centre to a pinhole image | table point 27° off-axis: 2.6 cm error without the model, about 1e-6 m with it |
+| CI | `.github/workflows/ci.yml`: Python + CAD job, colcon Humble + Jazzy jobs; `test_sim_launch.py` | launch test 19 s in both containers |
+
+Write-ups: [research/PRETRAINED_MODELS.md](research/PRETRAINED_MODELS.md), [hardware/DETECTOR.md](hardware/DETECTOR.md), [hardware/CALIBRATION.md](hardware/CALIBRATION.md).
+
+## 5. Findings that matter for the research
 
 - **Memory claim holds in simulation.** Prediction raises accuracy from 29.5% to 55.3% (3 in view; 20,000 games, seed 1).
 - **The gaze claim does not reproduce.** With prediction, information gain ties with "follow probable cups" (within 0.6 points on seed 0, 0.1 on seed 1). That hits the brief's own stop condition. The brief's prediction columns (53.6–63.2%) come out 6–15 points lower here under both readings of "70% prediction". Re-run after the review fixes with a second seed (20,000 games, ±0.7): EGO 29.5 / 55.3 / 37.0, follow probable cups 27.2 / 55.2 / 36.7, info gain without prediction 29.5 / 55.0 / 37.2, so the tie is stable. **Action:** check the original toy-simulation script and how it defines prediction before quoting 63.2%.
@@ -59,15 +78,18 @@ Repository: private GitHub repo `Darshcmd/prosthetic-eyes` (branch `master`).
 - **Independent eyes break the narrow-view premise.** Two eyes on different cups see the whole 6-cup row (99.5%). For the research test, use a single eye, or narrow each eye's fovea until two eyes still cannot cover the row.
 - **The novelty gap is narrow.** Three close 2026 papers: CST-WM, TrackWAM and BAMOS. Two physical shell-game papers the brief should cite: Chameleon and Reins. Reframe the contribution as the **separate measurement** of the memory effect vs the gaze effect.
 
-## 5. Open items, in order
+## 6. Open items, in order
 
-1. **Measure on arrival**, then set the CAD parameters and re-run the tests:
-   - horn stack height
-   - OV9281 back-side parts envelope and lens holder size
-2. **Hardware not verified:**
+Everything that can be done without the parts is done. What is left needs the hardware:
+
+1. **Hardware not verified:**
    - SCS0009 byte order, 300° scale and the adapter echo
    - adapter USB IDs for udev, and the camera USB port paths
-   - OV9281 at 120 fps on the Jetson, and its fisheye intrinsics
-3. **Cup tracker on hardware:** written (`eyes_perception/cup_tracker*`, same `/objects` format as the simulator) and tested on synthetic detections only. Gates, slot radius and swap timing are guesses; the projection is sensitive because the eyes sit 6 cm above the table.
-4. **Image 1 source:** not found. A reverse image search (Google Lens) on your photo is the quickest way. Not needed for the build.
-5. **ROS 2 Humble ends in May 2027.** Jazzy on JetPack 7.2 is the later path. **Tested in `ros:jazzy-ros-base`: builds unchanged, 47 tests pass, the simulator launch runs.** The JetPack 7.2 camera and driver stack is still untested.
+   - OV9281 at 120 fps on the Jetson; run `calibrate_eye` for each eye
+   - YOLO TensorRT export and OSNet speed on the Orin; both on real OV9281 frames
+2. **Cup tracker on hardware:** written (`eyes_perception/cup_tracker*`, same `/objects` format as the simulator) and tested on synthetic detections only. Gates, slot radius and swap timing are guesses; the projection is sensitive because the eyes sit 6 cm above the table.
+3. **Image 1 source:** not found. A reverse image search (Google Lens) on your photo is the quickest way. Not needed for the build.
+4. **ROS 2 Humble ends in May 2027.** Jazzy on JetPack 7.2 is the later path. **Tested in `ros:jazzy-ros-base`: builds unchanged, 83 tests pass, the launch test passes.** The JetPack 7.2 camera and driver stack is still untested.
+5. **Last step: measure the real parts**, then set the CAD parameters, run `scripts/test_all.sh` and print:
+   - horn stack height (`HORN_STACK`)
+   - OV9281 back-side parts envelope and lens holder size (`CAMERAS["ov9281_usb"]`)

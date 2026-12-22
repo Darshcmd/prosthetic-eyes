@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: CAD + pure-Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: .github/workflows/ci.yml
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install build123d trimesh networkx shapely rtree scipy matplotlib pytest numpy opencv-python-headless pyyaml
+      # test_cad.py runs cad/check.py (interference) for each camera profile
+      - name: CAD tests (both camera profiles) + ROS pure-Python tests
+        run: PY=python scripts/test_all.sh
+
+  colcon:
+    name: colcon ${{ matrix.distro }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [humble, jazzy]
+    container: ros:${{ matrix.distro }}-ros-base
+    defaults:
+      run:
+        shell: bash
+        working-directory: ros2_ws
+    steps:
+      - uses: actions/checkout@v4
+      - name: rosdep install
+        run: |
+          source /opt/ros/${{ matrix.distro }}/setup.bash
+          apt-get update -qq
+          rosdep update -q
+          rosdep install --from-paths src --ignore-src -y -q --skip-keys "rviz2 joint_state_publisher_gui"
+      - name: colcon build
+        run: |
+          source /opt/ros/${{ matrix.distro }}/setup.bash
+          colcon build --event-handlers console_cohesion-
+      - name: colcon test
+        run: |
+          source /opt/ros/${{ matrix.distro }}/setup.bash
+          colcon test --event-handlers console_direct+ --return-code-on-test-failure
+      - name: colcon test-result
+        if: always()
+        run: |
+          source /opt/ros/${{ matrix.distro }}/setup.bash
+          colcon test-result --verbose

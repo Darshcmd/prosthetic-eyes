@@ -23,5 +23,6 @@ setup(
     tests_require=['pytest'],
     entry_points={'console_scripts': [
         'eye_camera = eyes_camera.camera_node:main',
+        'calibrate_eye = eyes_camera.calibrate:main',
     ]},
 )

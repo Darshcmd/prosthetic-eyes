@@ -6,14 +6,32 @@ source:
   argus Plan B CSI camera (IMX219) via nvarguscamerasrc.
   file  video file, looped, for offline work.
 Use the stable udev names /dev/left_eye_cam and /dev/right_eye_cam (eyes_bringup/udev).
+
+camera_info, first file found (adapted to the stream width x height):
+  1. param calibration_file, default ~/.ros/camera_info/<camera_name>.yaml (calibrate_eye output)
+  2. param camera_info (per-eye yaml, launch passes config/<side>_eye.yaml)
+  3. config/ov9281_nominal.yaml (datasheet equidistant model)
+camera_name defaults to the namespace (left_eye / right_eye).
 """
+import os
+
 import cv2
 import rclpy
 from cv_bridge import CvBridge
 from rclpy.node import Node
 from sensor_msgs.msg import CameraInfo, Image
 
-from .pipelines import argus_pipeline, load_camera_info, uvc_mjpeg_pipeline
+from .calibrate import default_output, resolve_camera_info
+from .pipelines import argus_pipeline, uvc_mjpeg_pipeline
+
+
+def nominal_yaml():
+    try:
+        from ament_index_python.packages import get_package_share_directory
+        return os.path.join(get_package_share_directory('eyes_camera'), 'config',
+                            'ov9281_nominal.yaml')
+    except Exception:  # noqa: BLE001  (not installed: source tree)
+        return os.path.join(os.path.dirname(__file__), '..', 'config', 'ov9281_nominal.yaml')
 
 
 def open_uvc_fallback(device, width, height, fps):
@@ -42,6 +60,8 @@ class EyeCamera(Node):
         p('encoding', 'mono8')  # mono8 (OV9281) or bgr8
         p('frame_id', 'left_camera_optical_frame')
         p('camera_info', '')
+        p('camera_name', '')
+        p('calibration_file', '')
         g = lambda n: self.get_parameter(n).value  # noqa: E731
 
         src = g('source')
@@ -66,11 +86,22 @@ class EyeCamera(Node):
 
         self.frame_id = g('frame_id')
         self.info = CameraInfo()
-        if g('camera_info'):
-            ci = load_camera_info(g('camera_info'))
+        name = g('camera_name') or self.get_namespace().strip('/').split('/')[-1] or 'eye'
+        calib = g('calibration_file') or default_output(name)
+        ci, path, note = resolve_camera_info([calib, g('camera_info'), nominal_yaml()], w, h)
+        if ci is None:
+            self.get_logger().warn('no camera_info yaml found; publishing empty camera_info')
+        else:
             self.info.width, self.info.height = ci['width'], ci['height']
             self.info.distortion_model = ci['distortion_model']
             self.info.d, self.info.k, self.info.r, self.info.p = ci['d'], ci['k'], ci['r'], ci['p']
+            kind = ('CALIBRATED' if path == calib else
+                    'per-eye file' if path == g('camera_info') else 'NOMINAL (uncalibrated)')
+            self.get_logger().info(f'camera_info {kind} from {path} ({ci["distortion_model"]})'
+                                   + (f'; {note}' if note else ''))
+            if path != calib:
+                self.get_logger().warn(f'no calibration at {calib}: run '
+                                       f'`ros2 run eyes_camera calibrate_eye --side ...`')
         self.loop_file = src == 'file'
         self.bridge = CvBridge()
         self.pub_img = self.create_publisher(Image, 'image_raw', 5)

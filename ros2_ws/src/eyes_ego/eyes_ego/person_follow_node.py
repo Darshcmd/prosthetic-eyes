@@ -2,12 +2,15 @@
 
 Subscribes the left eye's `image`, `camera_info` and `detections` (class 'person';
 robot.launch.py wires them to /left_eye/fovea/*, so pixels and K match the crop) plus
-/joint_states. Mono8 (OV9281) images give a grey-level histogram only, which is a weak
-appearance cue; a re-ID network is the real fix. On start it locks onto the person closest to the image
-centre (param `select`: 'center' or 'largest'). Publishes GazeCommand on
-/gaze/command (LINKED_STEREO, fixation at `assumed_distance` along the bearing);
-gaze_planner_node executes it. Appearance = colour histogram placeholder; set
-`embed` to 'osnet' once a re-ID model is installed (hook only, not implemented).
+/joint_states. On start it locks onto the person closest to the image centre (param
+`select`: 'center' or 'largest'). Publishes GazeCommand on /gaze/command (LINKED_STEREO,
+fixation at `assumed_distance` along the bearing); gaze_planner_node executes it.
+
+Appearance (param `embed`, see reid.py): 'color_hist' (default; grey-level histogram only
+on mono8 OV9281 images, a weak cue), 'osnet' (torchreid + `reid_weights` .pth) or 'onnx'
+(onnxruntime + exported `reid_weights` .onnx, the Jetson path). Missing packages / weights
+fall back to color_hist with a warning. `app_dist_max` < 0 uses the backend default
+(0.25 Bhattacharyya, 0.35 cosine).
 """
 import numpy as np
 import rclpy
@@ -18,7 +21,8 @@ from sensor_msgs.msg import CameraInfo, Image, JointState
 from vision_msgs.msg import Detection2DArray
 
 from . import kinematics as kin
-from .person_follow import PersonFollower, color_histogram, compensate_ego_motion
+from .person_follow import PersonFollower, compensate_ego_motion
+from .reid import make_embedder
 
 
 class PersonFollowNode(Node):
@@ -29,9 +33,16 @@ class PersonFollowNode(Node):
         p('assumed_distance', 2.0)
         p('class_id', 'person')
         p('embed', 'color_hist')
-        if self.get_parameter('embed').value != 'color_hist':
-            self.get_logger().warn('only color_hist is implemented; OSNet hook is a TODO')
-        self.follower = PersonFollower()
+        p('reid_weights', '')
+        p('reid_arch', 'osnet_x0_25')
+        p('app_dist_max', -1.0)
+        g = lambda n: self.get_parameter(n).value  # noqa: E731
+        self.embed, dist_fn, app_max, kind = make_embedder(
+            g('embed'), g('reid_weights'), g('reid_arch'), warn=self.get_logger().warn)
+        if g('app_dist_max') >= 0:
+            app_max = g('app_dist_max')
+        self.get_logger().info(f'appearance: {kind}, app_dist_max {app_max}')
+        self.follower = PersonFollower(app_dist_max=app_max, dist_fn=dist_fn)
         self.bridge = CvBridge()
         self.image = None
         self.K = None
@@ -57,7 +68,7 @@ class PersonFollowNode(Node):
         if self.image is None or self.K is None:
             return
         h, w = self.image.shape[:2]
-        dets = []
+        dets, crops = [], []
         for d in msg.detections:
             if not d.results or d.results[0].hypothesis.class_id != self.get_parameter(
                     'class_id').value:
@@ -67,8 +78,10 @@ class PersonFollowNode(Node):
             y0, y1 = int(max(0, cy - d.bbox.size_y / 2)), int(min(h, cy + d.bbox.size_y / 2))
             if x1 <= x0 or y1 <= y0:
                 continue
-            dets.append(((cx, cy), color_histogram(self.image[y0:y1, x0:x1]),
-                         d.bbox.size_x * d.bbox.size_y))
+            crops.append(self.image[y0:y1, x0:x1])
+            dets.append(((cx, cy), d.bbox.size_x * d.bbox.size_y))
+        feats = self.embed(crops) if crops else []
+        dets = [(c, f, a) for (c, a), f in zip(dets, feats)]
         if self.follower.pos is None:
             if not dets:
                 return

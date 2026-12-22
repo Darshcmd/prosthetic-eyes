@@ -1,0 +1,16 @@
+# NOMINAL (not calibrated) intrinsics: Waveshare OV9281 USB camera, M7 lens, full sensor 1280x800.
+# Computed from datasheet values only: f = EFL / pixel pitch = 1.65 mm / 3 um = 550 px,
+# principal point at the image centre ((1280-1)/2, (800-1)/2), zero distortion terms.
+# Model: equidistant (OpenCV fisheye, r = f * theta), the right family for a ~120 deg lens.
+# Real lenses differ by several percent in f and tens of pixels in cx/cy:
+# run `ros2 run eyes_camera calibrate_eye --side left|right` (docs/hardware/CALIBRATION.md).
+# eye_camera uses this file only when no calibration and no per-eye file is found; it
+# adapts it to the stream size (1280x720 mode is treated as a centred crop: cy - 40).
+image_width: 1280
+image_height: 800
+camera_name: ov9281_nominal
+camera_matrix: {rows: 3, cols: 3, data: [550.0, 0.0, 639.5, 0.0, 550.0, 399.5, 0.0, 0.0, 1.0]}
+distortion_model: equidistant
+distortion_coefficients: {rows: 1, cols: 4, data: [0.0, 0.0, 0.0, 0.0]}
+rectification_matrix: {rows: 3, cols: 3, data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]}
+projection_matrix: {rows: 3, cols: 4, data: [550.0, 0.0, 639.5, 0.0, 0.0, 550.0, 399.5, 0.0, 0.0, 0.0, 1.0, 0.0]}

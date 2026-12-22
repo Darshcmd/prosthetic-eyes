@@ -11,7 +11,7 @@ The research question, from the brief: when an eye cannot see the whole scene, h
 | Status | |
 |---|---|
 | CAD | done; 13/13 tests for each camera profile, no collisions at 9 extreme poses; measure 2 dimensions on real parts before printing |
-| ROS 2 software | done; builds and passes 47 tests in ROS 2 Humble **and** Jazzy containers; simulator runs end to end |
+| ROS 2 software | done; builds and passes 83 tests in ROS 2 Humble **and** Jazzy containers; simulator launch test passes; GitHub Actions CI on every push |
 | Hardware | not built yet; parts list ≈ ₹17,000 (US$185) without printing |
 | Research result so far | memory gain reproduces in simulation; the gaze gain does **not** (see [Results](#results)) |
 
@@ -39,9 +39,9 @@ The research question, from the brief: when an eye cannot see the whole scene, h
 | Piece | What it does | Code |
 |---|---|---|
 | Servo driver | 4 Feetech SCS0009 bus servos at 50 Hz, with a mock mode; `scs_tool` sets IDs | `ros2_ws/src/eyes_driver` |
-| Cameras | OV9281 USB (default), Argus CSI (Plan B), or video file | `ros2_ws/src/eyes_camera` |
-| Perception | fovea crop, cup/ball/person detection, pixel to table projection, cup tracker | `ros2_ws/src/eyes_perception` |
-| EGO | 15-state joint belief, world model A (constant velocity, IMM) and B (GRU), gaze planner, person follow, simulator | `ros2_ws/src/eyes_ego` |
+| Cameras | OV9281 USB (default), Argus CSI (Plan B), or video file; `calibrate_eye` fisheye calibration | `ros2_ws/src/eyes_camera` |
+| Perception | fisheye-to-pinhole fovea, YOLO (yolo11n) or blob detection of cups, balls and people, pixel to table projection, cup tracker | `ros2_ws/src/eyes_perception` |
+| EGO | 15-state joint belief, world model A (constant velocity, IMM) and B (GRU), gaze planner, person follow with OSNet re-ID, simulator | `ros2_ws/src/eyes_ego` |
 | Bringup | `sim.launch.py` (no hardware), `robot.launch.py`, URDF, udev rules | `ros2_ws/src/eyes_bringup`, `eyes_description` |
 
 ## Results
@@ -71,6 +71,9 @@ What the table shows:
 | Swap-partner prediction from the first 30% of the motion | chance 20%, world model A 50.1%, GRU 86.0%; the brief assumes 70% |
 | Person follow through a crossing, an occluder and a look-alike (5 seeds) | motion + appearance: 0 wrong matches; appearance alone: 14 |
 | Two independent eyes on the 6-cup row | 99.5%: two eyes cover every cup, so use one eye for the research test |
+| OSNet re-ID on grey crops (6 people, jittered views) | at the 0.35 cosine gate: 100% of same-person pairs kept, 91% of different people rejected; colour histogram on grey: no usable threshold |
+| YOLO on grey vs colour (179 COCO images, yolo11n) | grey keeps 85-94% of cup boxes and 90-94% of person boxes |
+| Fisheye calibration (synthetic boards, 0.15 px noise) | fx 552.3 vs 552 true, cx 646.0 vs 646, RMS 0.21 px; bad boards rejected |
 
 ## Hardware
 
@@ -97,7 +100,7 @@ Full list with links: [docs/hardware/BOM.md](docs/hardware/BOM.md).
 ```bash
 # Python environment (Mac or Linux)
 uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python build123d trimesh networkx shapely rtree scipy matplotlib numpy pytest opencv-python-headless
+uv pip install --python .venv/bin/python build123d trimesh networkx shapely rtree scipy matplotlib numpy pytest opencv-python-headless pyyaml
 
 # Every test: CAD (both camera profiles) + ROS pure-Python; --docker adds colcon build/test in ROS 2 Humble
 scripts/test_all.sh
@@ -118,13 +121,16 @@ To run the whole EGO loop without hardware: `ros2 launch eyes_bringup sim.launch
 | [cad/](cad/) | Parametric CAD (build123d), STEP + STL for printing, interference check, tests |
 | [ros2_ws/](ros2_ws/) | ROS 2 workspace: servo driver, cameras, perception, EGO memory / world model / gaze planner, simulator |
 | [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) | Step-by-step build, from ordering parts to the first experiment |
-| [docs/hardware/](docs/hardware/) | BOM with prices, camera and servo decisions, wiring, Jetson setup, reference projects |
-| [docs/research/](docs/research/) | Research map: brief's 10 papers verified, 17 more, novelty check, ranked experiments |
+| [docs/hardware/](docs/hardware/) | BOM with prices, camera and servo decisions, wiring, Jetson setup, camera calibration, detector, reference projects |
+| [docs/research/](docs/research/) | Research map: brief's 10 papers verified, 17 more, novelty check, ranked experiments; pretrained models |
 | [docs/CONCEPT_REVIEW.md](docs/CONCEPT_REVIEW.md) | Review of the concept, logic and learning parts, with must-fix items |
 | [docs/REPORT.md](docs/REPORT.md) | Report: what was done, verified, and still open |
 | [docs/figures/](docs/figures/) | README figures; `make_figures.py` redraws them |
 
-## Before you print
+## Last step: measure the real parts, then print
+
+Everything else is done and tested. These two items need the parts in hand:
+
 
 | Measure on the real part | CAD parameter | Why it matters |
 |---|---|---|

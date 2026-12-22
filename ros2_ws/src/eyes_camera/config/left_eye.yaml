@@ -1,11 +1,13 @@
-# PLACEHOLDER intrinsics for the Waveshare OV9281 USB camera (A) at 1280x720, 120 deg M7 lens.
-# fx = fy = 640 / tan(60 deg) = 369.5 (pinhole approximation of a strongly distorted wide lens).
-# NOT CALIBRATED: run camera_calibration (try the fisheye/equidistant model) and replace this file.
+# NOMINAL (not calibrated) intrinsics for the left OV9281 eye at the 1280x720 stream mode.
+# = config/ov9281_nominal.yaml (f = 1.65 mm / 3 um = 550 px, equidistant, k = 0) with the
+# 720-row mode assumed to be a centred crop of the 1280x800 sensor (cy = 399.5 - 40).
+# eye_camera prefers a real calibration at ~/.ros/camera_info/left_eye.yaml, written by
+# `ros2 run eyes_camera calibrate_eye --side left` (docs/hardware/CALIBRATION.md).
 image_width: 1280
 image_height: 720
 camera_name: left_eye
-camera_matrix: {rows: 3, cols: 3, data: [369.5, 0.0, 640.0, 0.0, 369.5, 360.0, 0.0, 0.0, 1.0]}
-distortion_model: plumb_bob
-distortion_coefficients: {rows: 1, cols: 5, data: [0.0, 0.0, 0.0, 0.0, 0.0]}
+camera_matrix: {rows: 3, cols: 3, data: [550.0, 0.0, 639.5, 0.0, 550.0, 359.5, 0.0, 0.0, 1.0]}
+distortion_model: equidistant
+distortion_coefficients: {rows: 1, cols: 4, data: [0.0, 0.0, 0.0, 0.0]}
 rectification_matrix: {rows: 3, cols: 3, data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]}
-projection_matrix: {rows: 3, cols: 4, data: [369.5, 0.0, 640.0, 0.0, 0.0, 369.5, 360.0, 0.0, 0.0, 0.0, 1.0, 0.0]}
+projection_matrix: {rows: 3, cols: 4, data: [550.0, 0.0, 639.5, 0.0, 0.0, 550.0, 359.5, 0.0, 0.0, 0.0, 1.0, 0.0]}

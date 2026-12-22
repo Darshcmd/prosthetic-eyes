@@ -64,7 +64,7 @@ Follow the assembly order in `cad/README.md`. Summary per eye:
 ## Phase 5: calibrate (brief stage 3 start, week 6)
 
 1. **Servo zero and direction.** Command 0 rad and adjust the per-joint offset and direction in `eyes_driver/config/calibration.yaml` until each eye looks straight ahead. Sign convention: pan + = left, tilt + = down.
-2. **Camera intrinsics** for each eye, with a checkerboard and the ROS `camera_calibration` package. Write the result to `eyes_camera/config/*.yaml`.
+2. **Camera intrinsics** for each eye: print the 9x6, 25 mm checkerboard and run `ros2 run eyes_camera calibrate_eye --side left` (then `right`). It fits the fisheye model, rejects a bad result and writes `~/.ros/camera_info/<side>_eye.yaml`, which `eye_camera` loads automatically. See [hardware/CALIBRATION.md](hardware/CALIBRATION.md).
 3. **Eye extrinsics.** Check the URDF camera offset (optical centre about 10 mm in front of the rotation centre). Fixate a board corner at several servo poses and check that the reprojection error stays small.
 4. **Software fovea.** Set the crop FOV (default 40° horizontal). This is the "narrow view" variable for experiments.
 
