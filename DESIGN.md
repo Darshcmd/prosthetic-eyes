@@ -28,7 +28,7 @@ occlusion memory), linked stereo gaze (vergence), independent gaze per eye.
 - Bus IDs: 1 = left_eye_pan, 2 = left_eye_tilt, 3 = right_eye_pan, 4 = right_eye_tilt.
 - Bus adapter: USB-to-TTL bus servo adapter (Feetech URT-1 or Waveshare Bus Servo Adapter (A)) on
   Jetson USB, /dev/ttyUSB0 (udev symlink /dev/eye_servos), 1,000,000 baud default (verify in docs).
-- Separate 5–6 V servo supply (≥3 A), common ground with the adapter.
+- Separate 5 V 5 A servo supply through a 5 A slow-blow fuse (see docs/hardware/WIRING.md), common ground with the adapter.
 - Measured SCS0009 geometry (from pollen-robotics/AmazingHand scs0009.stl, mm, shaft axis origin):
   body 12.1 wide x 23.2 long x 21.44 tall; shaft 6.0 mm from one body end; round gear boss Ø12 x 3.8
   on top; spline Ø4 x 3.2 above boss, Ø2.5 horn screw; mounting tab 1.6 thick, top of tab 3.04 below

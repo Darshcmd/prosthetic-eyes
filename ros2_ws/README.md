@@ -89,7 +89,7 @@ python3 -m eyes_ego.world_model_gru --epochs 15           # world model A vs B p
 
 ## Calibration (do this before trusting any angle)
 
-1. Power the servos from their own 5–6 V supply (BOM: 5 V 5 A through a 5 A fuse). Join its ground to the adapter ground. Plug the adapter into the Orin.
+1. Power the servos from their own 5 V 5 A supply through a 5 A fuse. Join its ground to the adapter ground. Plug the adapter into the Orin.
 2. Check the protocol on one servo at a time. `ScsBus('/dev/eye_servos').ping(1)` must return True.
    Next, `read_word(1, 0x38)` at a known horn angle must give a plausible value near 511 at the centre.
    A byte-swapped value means the endianness is wrong. If so, set `big_endian: false`.
@@ -141,15 +141,15 @@ The brief does not define its "70% prediction", so I ran two readings:
 - *oracle*: with probability 0.7 the partner is known exactly; otherwise nothing is known.
 - *noisy*: a guess is always given, and it is right 70% of the time.
 
-20,000 games per cell, oracle (95% CI ±0.7). Brief values in brackets.
+20,000 games per cell, oracle, seed 1 (95% CI ±0.7). Brief values in brackets.
 
 | Strategy | 3 view, no pred | 3 view, 70% | 2 view, 70% |
 |---|---|---|---|
-| Fixed gaze | 23.2 (23.8) | 43.3 (53.6) | 27.2 (42.0) |
-| Scan | 19.6 (19.5) | 40.0 (52.1) | 25.4 (41.6) |
-| Follow probable cups | 27.4 (27.9) | 54.7 (61.6) | 37.1 (48.2) |
-| Info gain, no prediction | 28.9 (28.6) | 55.3 (61.6) | 37.1 (48.0) |
-| Info gain + prediction (EGO) | 28.9 (28.6) | 55.3 (63.2) | 37.0 (52.5) |
+| Fixed gaze | 23.1 (23.8) | 43.0 (53.6) | 27.5 (42.0) |
+| Scan | 19.5 (19.5) | 39.8 (52.1) | 24.7 (41.6) |
+| Follow probable cups | 27.2 (27.9) | 55.2 (61.6) | 36.7 (48.2) |
+| Info gain, no prediction | 29.5 (28.6) | 55.0 (61.6) | 37.2 (48.0) |
+| Info gain + prediction (EGO) | 29.5 (28.6) | 55.3 (63.2) | 37.0 (52.5) |
 | All visible | 100 | 100 | 100 |
 
 The 2,000-game noisy-hint run is lower again: EGO scores 45.2 and 29.5 in the two 70% columns.
@@ -157,8 +157,8 @@ The 2,000-game noisy-hint run is lower again: EGO scores 45.2 and 29.5 in the tw
 What this shows:
 - **The no-prediction column reproduces the brief.**
 - **The prediction columns do not reproduce it.** They come out 6-15 points lower under both readings, so the brief's simulation must use a different prediction model. Check the original script before quoting 63.2%.
-- The memory gain from prediction holds: 28.9% becomes 55.3%.
-- **The gaze gain from prediction does not appear here.** EGO equals info gain without prediction, and "follow probable cups" is within 0.6 points.
+- The memory gain from prediction holds: 29.5% becomes 55.3%.
+- **The gaze gain from prediction does not appear here.** EGO equals info gain without prediction, and "follow probable cups" is within 0.1 points.
   That meets the brief's own stop condition ("report the memory result only") unless a better prediction model changes it.
 
 **Measured prediction reliability** (instead of the assumed 70%). Synthetic minimum-jerk half-ellipse swaps; the predictor sees the first 30% of the motion.

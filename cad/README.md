@@ -13,7 +13,7 @@ cd cad
 EYE_CAMERA=ov9281_usb ../.venv/bin/python eyes.py   # export all parts to out/ov9281_usb/
 EYE_CAMERA=pi_cam_v2  ../.venv/bin/python eyes.py   # export all parts to out/pi_cam_v2/
 ../.venv/bin/python check.py                        # interference check at 9 extreme poses (exit 0 = clean)
-../.venv/bin/python -m pytest -q test_cad.py        # 12 tests: watertight STL, fit, FOV, sweep, interference
+../.venv/bin/python -m pytest -q test_cad.py        # 13 tests per profile: watertight STL, fit, FOV, sweep, interference
 ../.venv/bin/python render.py                       # preview PNGs (slow, about 10 min, matplotlib)
 ```
 
